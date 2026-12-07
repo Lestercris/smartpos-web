@@ -364,6 +364,7 @@ function iniciarTiempoRealPanel() {
         .channel('admin-panel')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas' }, recargarPanelTiempoReal)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'compras' }, recargarPanelTiempoReal)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, recargarPanelTiempoReal)
         .subscribe();
 }
 

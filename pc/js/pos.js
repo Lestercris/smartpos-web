@@ -36,6 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
         iniciarSolicitudesRealtime();
         iniciarProductosRealtime();
         cargarAvisoStock();
+        setInterval(cargarAvisoStock, 60000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) cargarAvisoStock();
+        });
 
         const params = new URLSearchParams(window.location.search);
         if (params.get('tab') === 'compras' && window.usuarioActual) {
@@ -2928,7 +2932,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    window.abrirAvisoStock = function () {
+    window.abrirAvisoStock = async function () {
+        await cargarAvisoStock();
+
         const productos = window.productosAviso || [];
         const hoy = new Date();
         hoy.setHours(0, 0, 0, 0);
