@@ -43,6 +43,7 @@ movil/
 | Módulo | Qué hace |
 | --- | --- |
 | POS | Carrito por código de barras o teclado, cantidades, IVA por producto, cliente en la venta, forma de pago (efectivo/tarjeta/transferencia) y cálculo de vuelto |
+| Usuarios y roles | Login con Supabase Auth; roles administrador y cajero. El cajero vende y opera caja; solo el administrador entra en Administración |
 | Caja | Apertura/cierre de turno, monto inicial, arqueo y diferencia (las ventas anuladas no suman) |
 | Productos | Alta, imagen, stock mínimo, precios, margen, IVA, edición con vista grande de imagen, duplicar, entrada/salida de stock con historial, importar/exportar Excel, etiquetas |
 | Comprobantes | Búsqueda por escáner o folio, devoluciones parciales y anulación completa |
@@ -53,6 +54,12 @@ movil/
 | Ajustes | Categorías, subcategorías, ubicaciones, unidades de medida, tipos de documento, IVA y datos del negocio |
 | Escáner móvil | Envía el código al PC en tiempo real; los folios `T-xxxxxx` abren el comprobante |
 | Sin conexión / PWA | Instalable en PC y móvil; guarda el catálogo y encola las ventas para enviarlas al volver internet |
+
+## Seguridad
+
+- La app pide **usuario y contraseña** (Supabase Auth). Sin sesión no se cargan datos.
+- Con el script 018, la base queda **cerrada a usuarios autenticados**; el escáner móvil conserva únicamente permiso para insertar en `escaneos`.
+- Roles: `ADMIN` (todo) y `CAJERO` (vender y caja). El primer usuario creado queda como administrador.
 
 ## Configuración
 
@@ -93,6 +100,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 15. `sql/015_devoluciones_perecederos.sql` — productos que no aceptan devolución y corrección del total de la venta al devolver (`total_devuelto`).
 16. `sql/016_compras.sql` — tablas de compras y función que da entrada al stock.
 17. `sql/017_comprobantes.sql` — tipo de comprobante (ticket/boleta/factura) y anulación automática al devolver todo.
+18. `sql/018_usuarios_roles.sql` — login con Supabase Auth, perfiles/roles y cierre de permisos a usuarios autenticados.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

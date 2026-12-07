@@ -1,5 +1,8 @@
-// Conexión en tiempo real para escuchar el escáner
-const channel = supabaseClient
+// Conexión en tiempo real para escuchar el escáner (se inicia con la sesión)
+let channel = null;
+
+function iniciarRealtime() {
+    channel = supabaseClient
     .channel('escaneos-realtime')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'escaneos' }, payload => {
         const codigo = payload.new.codigo;
@@ -49,6 +52,14 @@ const channel = supabaseClient
     .subscribe((status) => {
         actualizarEstadoConexion(status === 'SUBSCRIBED');
     });
+}
+
+// El canal necesita la sesión iniciada (permisos de lectura de escaneos)
+if (window.authListo && typeof window.authListo.then === 'function') {
+    window.authListo.then(iniciarRealtime);
+} else {
+    iniciarRealtime();
+}
 
 // El estado debe reflejar también cuándo se cae la red
 function actualizarEstadoConexion(conectado) {

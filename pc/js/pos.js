@@ -1,6 +1,10 @@
 document.addEventListener('DOMContentLoaded', () => {
     
     // ==================== VARIABLES GLOBALES ====================
+    const nombreUsuario = (typeof window.nombreUsuario === 'function')
+        ? window.nombreUsuario
+        : function () { return 'Vendedor'; };
+
     let carrito = [];
     let IVA_RATE = (typeof SMARTPOS_CONFIG !== 'undefined' && SMARTPOS_CONFIG.IVA_RATE) ? SMARTPOS_CONFIG.IVA_RATE : 0.18;
     let turnoActual = null; // Variable global para saber si hay caja abierta
@@ -16,15 +20,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const cartBody = document.getElementById('cartBody');
 
     // ==================== INICIALIZACIÓN ====================
-    cargarDatosIniciales();
-    verificarEstadoCaja(); 
-    cargarConfiguracion();
-    cargarPromociones();
-    cargarClientesVenta();
+    function iniciarAplicacion() {
+        cargarDatosIniciales();
+        verificarEstadoCaja();
+        cargarConfiguracion();
+        cargarPromociones();
+        cargarClientesVenta();
 
-    if (typeof Offline !== 'undefined') {
-        Offline.iniciar();
-        cargarCatalogoOffline();
+        if (typeof Offline !== 'undefined') {
+            Offline.iniciar();
+            cargarCatalogoOffline();
+        }
+    }
+
+    // Los datos se cargan cuando hay sesión iniciada (o modo sin conexión con usuario recordado)
+    if (window.authListo && typeof window.authListo.then === 'function') {
+        window.authListo.then(iniciarAplicacion);
+    } else {
+        iniciarAplicacion();
     }
 
     // Guarda el catálogo en el navegador para poder vender sin conexión
@@ -686,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const monto = parseFloat(document.getElementById('cajaMonto').value) || 0;
         
         await supabaseClient.from('turnos').insert([{
-            usuario: 'Vendedor Demo', monto_inicial: monto, estado: 'ABIERTO'
+            usuario: nombreUsuario(), monto_inicial: monto, estado: 'ABIERTO'
         }]);
         
         mostrarNotificacion('Caja abierta con $' + monto.toFixed(2), 'success');
@@ -996,7 +1009,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function cobrarSinConexion(datos) {
         const venta = {
             fecha: new Date().toISOString(),
-            usuario: 'Vendedor Demo',
+            usuario: nombreUsuario(),
             items: datos.items.map(item => ({
                 id: item.id,
                 codigo: item.codigo,
@@ -1044,7 +1057,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 moduloTicket.mostrar({
                     id: 'P' + localId,
-                    usuario: 'Vendedor Demo',
+                    usuario: nombreUsuario(),
                     items: datos.items.map(item => ({
                         ...item,
                         nombre: item.promo_tipo === 'NXM'
@@ -1124,7 +1137,7 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion('Cobrando...', 'success');
 
             const { data, error } = await supabaseClient.rpc('realizar_venta', {
-                p_usuario: 'Vendedor Demo',
+                p_usuario: nombreUsuario(),
                 p_items: items.map(item => ({ id: item.id, cantidad: item.cantidad }))
             });
             if (error) throw error;
@@ -1194,7 +1207,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 try {
                     moduloTicket.mostrar({
                         id: data.venta_id,
-                        usuario: 'Vendedor Demo',
+                        usuario: nombreUsuario(),
                         items: items.map(item => ({
                             ...item,
                             nombre: item.promo_tipo === 'NXM'
@@ -1733,7 +1746,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 stock_anterior: stockAnterior,
                 stock_nuevo: stockNuevo,
                 motivo: motivo || null,
-                usuario: 'Vendedor Demo'
+                usuario: nombreUsuario()
             }]);
 
             if (errorMovimiento) {
@@ -1912,7 +1925,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 p_proveedor_id: proveedor,
                 p_numero_factura: factura || null,
                 p_notas: notas || null,
-                p_usuario: 'Vendedor Demo',
+                p_usuario: nombreUsuario(),
                 p_items: lineasCompra.map(linea => ({ id: linea.id, cantidad: linea.cantidad, costo: linea.costo }))
             });
 
@@ -2545,7 +2558,7 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion('Devolviendo...', 'success');
             const { error } = await supabaseClient.rpc('procesar_devolucion', {
                 p_venta_id: comprobanteActual.id,
-                p_usuario: 'Vendedor Demo',
+                p_usuario: nombreUsuario(),
                 p_motivo: motivo,
                 p_items: items
             });
@@ -2618,7 +2631,7 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion('Anulando...', 'success');
             const { error } = await supabaseClient.rpc('anular_venta_completa', {
                 p_venta_id: comprobanteActual.id,
-                p_usuario: 'Vendedor Demo',
+                p_usuario: nombreUsuario(),
                 p_motivo: 'Anulación manual desde administración'
             });
             if (error) throw error;

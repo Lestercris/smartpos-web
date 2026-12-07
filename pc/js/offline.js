@@ -117,7 +117,7 @@ const Offline = (() => {
     // ---------- Sincronización ----------
     async function enviarVenta(venta) {
         const { data, error } = await supabaseClient.rpc('realizar_venta', {
-            p_usuario: venta.usuario || 'Vendedor Demo',
+            p_usuario: venta.usuario || (typeof nombreUsuario === 'function' ? nombreUsuario() : 'Vendedor'),
             p_items: (venta.items || []).map(item => ({ id: item.id, cantidad: item.cantidad }))
         });
         if (error) throw error;

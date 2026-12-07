@@ -1163,3 +1163,106 @@ main { padding: 24px; max-width: 1600px; margin: 0 auto; }
     .btn-cobrar { padding: 16px; }
 }
 .vd-nota { font-size: 11px; color: #b45309; font-weight: 600; }
+/* ================= LOGIN Y USUARIO ================= */
+.login-view {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 20% 20%, #1e293b 0%, #0f172a 60%);
+}
+.login-view.hidden { display: none; }
+
+.login-card {
+    width: 100%;
+    max-width: 380px;
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 30px 28px;
+    box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+    display: flex;
+    flex-direction: column;
+}
+.login-card h1 {
+    margin: 0 0 4px;
+    font-size: 1.6rem;
+    color: #0f172a;
+    letter-spacing: -0.5px;
+}
+.login-sub { margin: 0 0 22px; color: #64748b; font-size: 14px; }
+
+.login-card label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+.login-card input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 16px;
+    margin-bottom: 16px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.login-card input:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+.login-card .btn {
+    width: 100%;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 10px;
+    margin-top: 4px;
+}
+.login-error {
+    display: none;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+    color: #b91c1c;
+    font-size: 13px;
+    font-weight: 600;
+}
+.login-hint {
+    margin: 18px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+.usuario-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    padding: 5px 6px 5px 12px;
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+}
+.usuario-chip.hidden { display: none; }
+.btn-salir {
+    border: 0;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+.btn-salir:hover { background: #ef4444; }

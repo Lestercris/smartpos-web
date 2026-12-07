@@ -9,17 +9,39 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207j">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207j">
+    <link rel="stylesheet" href="css/styles.css?v=20261207k">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207k">
 </head>
 <body>
+    <div id="login-view" class="login-view">
+        <form class="login-card" onsubmit="event.preventDefault(); iniciarSesion();">
+            <h1>SmartPOS</h1>
+            <p class="login-sub">Inicia sesión para continuar</p>
+
+            <label for="loginEmail">Correo</label>
+            <input type="email" id="loginEmail" autocomplete="username" placeholder="tu@correo.com" required>
+
+            <label for="loginPassword">Contraseña</label>
+            <input type="password" id="loginPassword" autocomplete="current-password" placeholder="••••••••" required>
+
+            <button type="submit" class="btn btn-primary" id="btnLogin">Entrar</button>
+
+            <p id="loginError" class="login-error"></p>
+            <p class="login-hint">Pide al administrador que cree tu usuario.</p>
+        </form>
+    </div>
+
     <header class="app-header">
         <h1>SmartPOS</h1>
         <div class="header-actions">
             <button id="btnCaja" class="btn btn-success" onclick="abrirModalAbrirCaja()">🟢 Abrir Caja</button>
-            <button class="btn btn-primary" onclick="abrirAdmin()">⚙️ Administración</button>
+            <button class="btn btn-primary" data-solo-admin onclick="abrirAdmin()">⚙️ Administración</button>
             <div id="offline-badge" class="status offline hidden"></div>
             <div id="connection-status" class="status disconnected">Desconectado</div>
+            <div id="usuario-chip" class="usuario-chip hidden">
+                <span id="usuario-nombre">Vendedor</span>
+                <button class="btn-salir" onclick="cerrarSesion()">Salir</button>
+            </div>
         </div>
     </header>
 
@@ -661,11 +683,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207j"></script>
-    <script src="js/offline.js?v=20261207j"></script>
-    <script src="js/pos.js?v=20261207j"></script>
-    <script src="js/realtime.js?v=20261207j"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207j"></script>
-    <script src="js/ventas.js?v=20261207j"></script>
+    <script src="js/db.js?v=20261207k"></script>
+    <script src="js/auth.js?v=20261207k"></script>
+    <script src="js/offline.js?v=20261207k"></script>
+    <script src="js/pos.js?v=20261207k"></script>
+    <script src="js/realtime.js?v=20261207k"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207k"></script>
+    <script src="js/ventas.js?v=20261207k"></script>
 </body>
 </html>
