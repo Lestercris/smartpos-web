@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207h">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207h">
+    <link rel="stylesheet" href="css/styles.css?v=20261207i">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207i">
 </head>
 <body>
     <header class="app-header">
@@ -27,25 +27,37 @@
         <!-- ================= VISTA POS ================= -->
         <div class="pos-container" id="pos-view">
             <div class="cart-panel">
-                <h2 class="panel-title">Carrito de Venta</h2>
-                <div class="input-group">
+                <div class="cart-header">
+                    <div class="cart-title">
+                        <h2 class="panel-title">Carrito de Venta</h2>
+                        <span class="cart-count" id="cartCount">0 artículos</span>
+                    </div>
+                    <button class="btn-cart-clear" id="btnVaciar" onclick="vaciarCarrito()" title="Vaciar el carrito">🗑️ Vaciar</button>
+                </div>
+
+                <div class="pos-scan">
+                    <span class="pos-scan-icon">⌨️</span>
                     <input type="text" id="posCode" placeholder="Escanea o escribe el código..." autofocus>
                     <button class="btn btn-primary" onclick="agregarProducto()">+ Agregar</button>
                 </div>
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead><tr><th>Código</th><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Total</th><th></th></tr></thead>
-                        <tbody id="cartBody"><tr><td colspan="6" class="empty">Carrito vacío</td></tr></tbody>
-                    </table>
+
+                <div class="cart-lines">
+                    <div class="cart-empty" id="cartEmpty">
+                        <div class="cart-empty-icon">🛒</div>
+                        <p>El carrito está vacío</p>
+                        <span>Escanea un producto o escribe su código para empezar</span>
+                    </div>
+                    <div id="cartBody"></div>
                 </div>
             </div>
 
             <div class="totals-panel">
                 <h2 class="panel-title">Resumen</h2>
-                <div class="total-row"><span>Subtotal:</span><span id="tSub">$0.00</span></div>
-                <div class="total-row"><span>IVA:</span><span id="tIva">$0.00</span></div>
-                <div class="total-row big"><span>TOTAL:</span><span id="tTot">$0.00</span></div>
+                <div class="total-row"><span>Subtotal</span><span id="tSub">$0.00</span></div>
+                <div class="total-row"><span>IVA</span><span id="tIva">$0.00</span></div>
+                <div class="total-row big"><span>TOTAL</span><span id="tTot">$0.00</span></div>
                 <button class="btn btn-success btn-cobrar" id="btnCobrar" onclick="cobrar()">COBRAR</button>
+                <div class="totals-hint" id="totalsHint">Sin productos</div>
             </div>
         </div>
 
@@ -649,11 +661,11 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207h"></script>
-    <script src="js/offline.js?v=20261207h"></script>
-    <script src="js/pos.js?v=20261207h"></script>
-    <script src="js/realtime.js?v=20261207h"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207h"></script>
-    <script src="js/ventas.js?v=20261207h"></script>
+    <script src="js/db.js?v=20261207i"></script>
+    <script src="js/offline.js?v=20261207i"></script>
+    <script src="js/pos.js?v=20261207i"></script>
+    <script src="js/realtime.js?v=20261207i"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207i"></script>
+    <script src="js/ventas.js?v=20261207i"></script>
 </body>
 </html>

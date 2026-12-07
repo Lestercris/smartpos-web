@@ -801,18 +801,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderCarrito() {
         cartBody.innerHTML = '';
-        if (carrito.length === 0) { cartBody.innerHTML = '<tr><td colspan="6" class="empty">Carrito vacío</td></tr>'; actualizarTotales(); return; }
+
+        const vacio = carrito.length === 0;
+        const emptyEl = document.getElementById('cartEmpty');
+        if (emptyEl) emptyEl.classList.toggle('hidden', !vacio);
+
+        if (vacio) {
+            actualizarTotales();
+            return;
+        }
+
         carrito.forEach((item, index) => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${item.codigo}</td>
-                <td>${item.nombre}${etiquetaPromo(item)}</td>
-                <td>$${item.precio.toFixed(2)}${item.promo_tipo === 'PORCENTAJE' && item.descuento ? ` <s class="precio-tachado">$${item.precio_original.toFixed(2)}</s>` : ''}</td>
-                <td><input type="number" class="input-cantidad" value="${item.cantidad}" min="1" onchange="actualizarCantidad(${index}, this.value)"></td>
-                <td>$${totalLinea(item).toFixed(2)}</td>
-                <td><button class="btn-eliminar" onclick="eliminarItem(${index})">X</button></td>
-            `; cartBody.appendChild(tr);
+            const linea = document.createElement('div');
+            linea.className = 'cart-line';
+            linea.innerHTML = `
+                <div class="cart-line-info">
+                    <span class="cart-line-name">${escaparTexto(item.nombre)}${etiquetaPromo(item)}</span>
+                    <span class="cart-line-code">${escaparTexto(item.codigo || '')}</span>
+                </div>
+                <div class="cart-line-price">
+                    $${item.precio.toFixed(2)}
+                    ${item.promo_tipo === 'PORCENTAJE' && item.descuento ? `<s>$${item.precio_original.toFixed(2)}</s>` : ''}
+                </div>
+                <div class="qty-stepper">
+                    <button type="button" onclick="cambiarCantidad(${index}, -1)" aria-label="Quitar una unidad">−</button>
+                    <input type="number" class="input-cantidad" value="${item.cantidad}" min="1" onchange="actualizarCantidad(${index}, this.value)" aria-label="Cantidad">
+                    <button type="button" onclick="cambiarCantidad(${index}, 1)" aria-label="Añadir una unidad">+</button>
+                </div>
+                <div class="cart-line-total">$${totalLinea(item).toFixed(2)}</div>
+                <button type="button" class="cart-line-remove" onclick="eliminarItem(${index})" aria-label="Quitar producto">✕</button>
+            `;
+            cartBody.appendChild(linea);
         });
+
         actualizarTotales();
     }
 
@@ -826,7 +847,40 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('tSub').textContent = '$' + subtotal.toFixed(2);
         document.getElementById('tIva').textContent = '$' + iva.toFixed(2);
         document.getElementById('tTot').textContent = '$' + total.toFixed(2);
+
+        const unidades = carrito.reduce((suma, item) => suma + Number(item.cantidad || 0), 0);
+        const contador = document.getElementById('cartCount');
+        if (contador) contador.textContent = `${unidades} ${unidades === 1 ? 'artículo' : 'artículos'}`;
+
+        const pista = document.getElementById('totalsHint');
+        if (pista) pista.textContent = carrito.length === 0
+            ? 'Sin productos'
+            : `${carrito.length} ${carrito.length === 1 ? 'producto' : 'productos'}`;
     }
+
+    window.cambiarCantidad = function (index, delta) {
+        const item = carrito[index];
+        if (!item) return;
+
+        item.cantidad = Math.max(1, Number(item.cantidad || 1) + Number(delta));
+        renderCarrito();
+    };
+
+    window.vaciarCarrito = async function () {
+        if (carrito.length === 0) return;
+
+        const confirmado = await abrirConfirmacion({
+            titulo: 'Vaciar carrito',
+            mensaje: 'Se quitarán todos los productos del carrito.',
+            boton: 'Vaciar',
+            peligro: true
+        });
+
+        if (!confirmado) return;
+
+        carrito = [];
+        renderCarrito();
+    };
 
     window.actualizarCantidad = function(index, val) { let cant = parseInt(val) || 1; if (cant < 1) cant = 1; carrito[index].cantidad = cant; renderCarrito(); };
     window.eliminarItem = function(index) { carrito.splice(index, 1); renderCarrito(); };
