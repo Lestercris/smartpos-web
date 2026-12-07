@@ -110,6 +110,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 23. `sql/023_solicitudes.sql` — avisos y solicitudes de autorización entre cajero y administrador.
 24. `sql/024_ejecutar_autorizacion.sql` — el cajero ejecuta la devolución/anulación una vez autorizada.
 25. `sql/025_solicitud_items.sql` — ítems y cantidades solicitadas en cada autorización.
+26. `sql/026_realtime_panel.sql` — Realtime para que el panel se actualice solo con ventas y compras.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

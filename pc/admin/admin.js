@@ -82,6 +82,7 @@ async function iniciar() {
 
         await cargarUsuarios();
         cargarDashboard();
+        iniciarTiempoRealPanel();
     } catch (err) {
         mostrarLogin();
     }
@@ -120,6 +121,9 @@ async function salir() {
     window.location.href = '../index.html';
 }
 
+let chartHoras = null;
+let chartSemana = null;
+
 function inicioDelDia() {
     const fecha = new Date();
     fecha.setHours(0, 0, 0, 0);
@@ -133,17 +137,117 @@ function inicioDelMes() {
     return fecha.toISOString();
 }
 
+function inicioHace7Dias() {
+    const fecha = new Date();
+    fecha.setDate(fecha.getDate() - 6);
+    fecha.setHours(0, 0, 0, 0);
+    return fecha.toISOString();
+}
+
+function renderGraficos(ventasHoy, ventasSemana) {
+    if (typeof Chart === 'undefined') return;
+
+    const porHora = new Array(24).fill(0);
+    ventasHoy
+        .filter(v => String(v.estado || '').toUpperCase() !== 'ANULADA')
+        .forEach(v => {
+            const hora = new Date(v.created_at).getHours();
+            porHora[hora] += Number(v.total || 0);
+        });
+
+    const etiquetasHoras = Array.from({ length: 24 }, (_, i) => `${i}:00`);
+
+    if (!chartHoras) {
+        chartHoras = new Chart(document.getElementById('chartHoras'), {
+            type: 'bar',
+            data: {
+                labels: etiquetasHoras,
+                datasets: [{
+                    label: 'Ventas',
+                    data: porHora,
+                    backgroundColor: '#6366f1',
+                    borderRadius: 5,
+                    maxBarThickness: 26
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: (valor) => '$' + valor } },
+                    x: { ticks: { maxTicksLimit: 12 } }
+                }
+            }
+        });
+    } else {
+        chartHoras.data.datasets[0].data = porHora;
+        chartHoras.update('none');
+    }
+
+    const dias = [];
+    for (let i = 6; i >= 0; i--) {
+        const dia = new Date();
+        dia.setDate(dia.getDate() - i);
+        dia.setHours(0, 0, 0, 0);
+        dias.push(dia);
+    }
+
+    const totales = dias.map(dia => {
+        const fin = new Date(dia);
+        fin.setDate(fin.getDate() + 1);
+
+        return ventasSemana
+            .filter(v => {
+                const fecha = new Date(v.created_at);
+                return fecha >= dia && fecha < fin && String(v.estado || '').toUpperCase() !== 'ANULADA';
+            })
+            .reduce((suma, v) => suma + Number(v.total || 0), 0);
+    });
+
+    const etiquetasDias = dias.map(d => d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }));
+
+    if (!chartSemana) {
+        chartSemana = new Chart(document.getElementById('chartSemana'), {
+            type: 'line',
+            data: {
+                labels: etiquetasDias,
+                datasets: [{
+                    label: 'Ventas',
+                    data: totales,
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#10b981',
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { callback: (valor) => '$' + valor } } }
+            }
+        });
+    } else {
+        chartSemana.data.datasets[0].data = totales;
+        chartSemana.update('none');
+    }
+}
+
 async function cargarDashboard() {
     const set = (id, valor) => { const el = $(id); if (el) el.textContent = valor; };
 
     try {
-        const [ventasHoy, comprasMes, ultimasVentas, ultimasCompras, productos, perfiles] = await Promise.all([
+        const [ventasHoy, comprasMes, ultimasVentas, ultimasCompras, productos, perfiles, ventasSemana] = await Promise.all([
             supabaseClient.from('ventas').select('id,total,estado,total_devuelto,usuario,created_at').gte('created_at', inicioDelDia()),
             supabaseClient.from('compras').select('total,created_at').gte('created_at', inicioDelMes()),
             supabaseClient.from('ventas').select('id,total,estado,usuario,created_at').order('created_at', { ascending: false }).limit(8),
             supabaseClient.from('compras').select('id,total,created_at,proveedores(nombre)').order('created_at', { ascending: false }).limit(5),
             supabaseClient.from('productos').select('id,nombre,stock,stock_minimo').eq('activo', true),
-            supabaseClient.from('perfiles').select('id,activo,bloqueado')
+            supabaseClient.from('perfiles').select('id,activo,bloqueado'),
+            supabaseClient.from('ventas').select('created_at,total,estado').gte('created_at', inicioHace7Dias())
         ]);
 
         const ventas = ventasHoy.data || [];
@@ -209,9 +313,26 @@ async function cargarDashboard() {
                     <td>$${Number(c.total || 0).toFixed(2)}</td>
                 </tr>`).join('')
             : '<tr><td colspan="3" class="empty">Sin compras</td></tr>';
+
+        renderGraficos(ventas, ventasSemana.data || []);
     } catch (err) {
         /* si alguna tabla falla, se dejan los valores por defecto */
     }
+}
+
+let temporizadorPanel = null;
+
+function recargarPanelTiempoReal() {
+    clearTimeout(temporizadorPanel);
+    temporizadorPanel = setTimeout(cargarDashboard, 500);
+}
+
+function iniciarTiempoRealPanel() {
+    supabaseClient
+        .channel('admin-panel')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas' }, recargarPanelTiempoReal)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'compras' }, recargarPanelTiempoReal)
+        .subscribe();
 }
 
 async function cargarUsuarios() {

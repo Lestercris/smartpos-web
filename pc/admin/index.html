@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208a">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="../css/styles.css?v=20261208b">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -88,7 +89,12 @@
             margin-bottom: 6px;
         }
         .bo-kpi b { font-size: 1.5rem; color: #0f172a; }
-        .bo-grid-2 {
+        .bo-chart {
+            position: relative;
+            height: 230px;
+            padding: 6px 2px 0;
+        }
+        .bo-chart canvas { width: 100% !important; height: 100% !important; }        .bo-grid-2 {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 16px;
@@ -113,7 +119,12 @@
         }
         .bo-lista-item b { color: #b45309; }
         @media (max-width: 900px) {
-            .bo-grid-2 { grid-template-columns: 1fr; }
+            .bo-chart {
+            position: relative;
+            height: 230px;
+            padding: 6px 2px 0;
+        }
+        .bo-chart canvas { width: 100% !important; height: 100% !important; }        .bo-grid-2 { grid-template-columns: 1fr; }
         }        .bo-rol-super { background: #fef3c7; color: #92400e; }
         .bo-rol-admin { background: #e0e7ff; color: #3730a3; }
         .bo-rol-gerente { background: #dcfce7; color: #166534; }
@@ -196,6 +207,18 @@
                     <div class="bo-kpi"><span>Stock bajo</span><b id="dashStockBajo">0</b></div>
                     <div class="bo-kpi"><span>Compras del mes</span><b id="dashCompras">$0.00</b></div>
                     <div class="bo-kpi"><span>Empleados activos</span><b id="dashEmpleados">0</b></div>
+                </div>
+
+                <div class="bo-grid-2">
+                    <div class="admin-card">
+                        <div class="admin-header"><h2>Ventas de hoy por hora</h2></div>
+                        <div class="bo-chart"><canvas id="chartHoras"></canvas></div>
+                    </div>
+
+                    <div class="admin-card">
+                        <div class="admin-header"><h2>Últimos 7 días</h2></div>
+                        <div class="bo-chart"><canvas id="chartSemana"></canvas></div>
+                    </div>
                 </div>
 
                 <div class="bo-grid-2">
@@ -465,7 +488,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208a"></script>
-    <script src="admin.js?v=20261208a"></script>
+    <script src="../js/db.js?v=20261208b"></script>
+    <script src="admin.js?v=20261208b"></script>
 </body>
 </html>
