@@ -269,6 +269,7 @@ async function cargarDashboard() {
 
         const porVencer = (productos.data || []).filter(p => {
             if (!p.fecha_vencimiento) return false;
+            if (Number(p.stock || 0) <= 0) return false;
             return new Date(p.fecha_vencimiento + 'T00:00:00') <= limite;
         });
         set('dashPorVencer', String(porVencer.length));
@@ -318,7 +319,7 @@ async function cargarDashboard() {
                     const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} d` : (dias === 0 ? 'vence hoy' : `en ${dias} d`);
                     const color = dias < 0 ? 'color:#dc2626;' : '';
 
-                    return `<div class="bo-lista-item">
+                    return `<div class="bo-lista-item clickable" onclick="abrirVencimiento(${p.id})">
                         <span>${escapar(p.nombre)}</span><b style="${color}">${p.fecha_vencimiento} · ${texto}</b>
                     </div>`;
                 }).join('')
@@ -617,6 +618,60 @@ window.abrirCompra = async function (id) {
         `;
     } catch (err) {
         $('boCompraInfo').textContent = 'No se pudo cargar la compra';
+    }
+};
+
+let vencimientoId = null;
+
+window.abrirVencimiento = async function (id) {
+    try {
+        const { data: producto, error } = await supabaseClient
+            .from('productos')
+            .select('id,nombre,stock,fecha_vencimiento')
+            .eq('id', id)
+            .single();
+
+        if (error || !producto) return alerta('Producto no encontrado');
+
+        vencimientoId = id;
+
+        const fecha = new Date(producto.fecha_vencimiento + 'T00:00:00');
+        const hoy = new Date();
+        hoy.setHours(0, 0, 0, 0);
+        const dias = Math.ceil((fecha - hoy) / 86400000);
+        const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} días` : (dias === 0 ? 'vence hoy' : `vence en ${dias} días`);
+
+        $('boVencimientoInfo').innerHTML = `
+            <b>${escapar(producto.nombre)}</b><br>
+            Vence: ${producto.fecha_vencimiento} (${texto})<br>
+            Stock actual: <b>${producto.stock}</b>
+        `;
+
+        $('boModalVencimiento').classList.remove('hidden');
+    } catch (err) {
+        alerta('No se pudo abrir el producto');
+    }
+};
+
+window.retirarVencido = async function (ocultar) {
+    if (!vencimientoId) return;
+
+    if (!window.confirm(`¿Retirar el stock${ocultar ? ' y ocultar el producto' : ''}?`)) return;
+
+    try {
+        const { error } = await supabaseClient.rpc('retirar_vencido', {
+            p_producto_id: vencimientoId,
+            p_ocultar: !!ocultar
+        });
+
+        if (error) throw error;
+
+        cerrarModal('boModalVencimiento');
+        vencimientoId = null;
+        alerta('Producto retirado del inventario', 'ok');
+        cargarDashboard();
+    } catch (err) {
+        alerta('No se pudo retirar: ' + (err.message || 'error'));
     }
 };
 

@@ -112,6 +112,8 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 25. `sql/025_solicitud_items.sql` — ítems y cantidades solicitadas en cada autorización.
 26. `sql/026_realtime_panel.sql` — Realtime para que el panel se actualice solo con ventas y compras.
 27. `sql/027_vencimientos.sql` — fecha de vencimiento de los productos.
+28. `sql/028_retirar_vencido.sql` — retirar stock de productos vencidos (y opcionalmente ocultarlos).
+29. `sql/029_realtime_productos.sql` — Realtime de productos para mantener POS y avisos sincronizados.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

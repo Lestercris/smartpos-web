@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         cargarSolicitudes();
         iniciarSolicitudesRealtime();
+        iniciarProductosRealtime();
         cargarAvisoStock();
 
         const params = new URLSearchParams(window.location.search);
@@ -2544,6 +2545,30 @@ document.addEventListener('DOMContentLoaded', () => {
             .subscribe();
     }
 
+    let temporizadorProductos = null;
+
+    function recargarProductosRealtime() {
+        clearTimeout(temporizadorProductos);
+
+        temporizadorProductos = setTimeout(async () => {
+            await cargarCatalogoOffline();
+            cargarAvisoStock();
+
+            if (document.getElementById('productTableBody')) {
+                cargarProductosAdmin();
+            }
+        }, 800);
+    }
+
+    function iniciarProductosRealtime() {
+        if (!window.usuarioActual) return;
+
+        supabaseClient
+            .channel('productos-rt')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, recargarProductosRealtime)
+            .subscribe();
+    }
+
     // ==================== AVISOS DE INVENTARIO ====================
     async function cargarAvisoStock() {
         try {
@@ -2565,6 +2590,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const bajos = productos.filter(p => Number(p.stock || 0) <= Number(p.stock_minimo || 0));
             const porVencer = productos.filter(p => {
                 if (!p.fecha_vencimiento) return false;
+                if (Number(p.stock || 0) <= 0) return false;
                 return new Date(p.fecha_vencimiento + 'T00:00:00') <= limite;
             });
 
@@ -2598,6 +2624,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const bajos = productos.filter(p => Number(p.stock || 0) <= Number(p.stock_minimo || 0));
         const porVencer = productos.filter(p => {
             if (!p.fecha_vencimiento) return false;
+            if (Number(p.stock || 0) <= 0) return false;
             return new Date(p.fecha_vencimiento + 'T00:00:00') <= limite;
         });
 
