@@ -1553,6 +1553,9 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('Detalle técnico:', texto);
 
         if (!texto) return 'Algo salió mal. Inténtalo otra vez.';
+        if (/jwt|token|not authenticated|invalid claim|401|pgrst301/i.test(texto)) {
+            return 'Tu sesión caducó. Cierra sesión y vuelve a entrar.';
+        }
         if (/row-level security|permission denied|insufficient privilege/i.test(texto)) {
             return 'No tienes permiso para esta acción.';
         }
@@ -2085,6 +2088,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             mostrarNotificacion('Guardando...', 'success');
+
+            const { data: sesion, error: errorSesion } = await supabaseClient.auth.getSession();
+            if (errorSesion || !sesion || !sesion.session) {
+                return mostrarNotificacion('Tu sesión caducó. Cierra sesión y vuelve a entrar.', 'error');
+            }
 
             const { data: actual, error: errorLectura } = await supabaseClient
                 .from('productos')
