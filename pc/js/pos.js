@@ -740,6 +740,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabId === 'tab-ventas' && typeof window.cargarVentas === 'function') window.cargarVentas();
         if (tabId === 'tab-promos') cargarPromos();
         if (tabId === 'tab-compras') cargarCompras();
+        if (tabId === 'tab-usuarios') cargarUsuarios();
     };
 
     window.abrirAdmin = function() { document.getElementById('pos-view').classList.add('hidden'); document.getElementById('admin-view').classList.remove('hidden'); cargarProductosAdmin(); };
@@ -1960,6 +1961,142 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarInfoProductoCompra(producto);
         });
     }
+
+    // ==================== USUARIOS Y CONTRASEÑAS ====================
+    let usuarioEditandoId = null;
+    let passwordUsuarioId = null;
+
+    async function cargarUsuarios() {
+        const tbody = document.getElementById('usuariosTableBody');
+        if (!tbody) return;
+
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">Cargando...</td></tr>';
+
+        try {
+            const { data, error } = await supabaseClient
+                .from('perfiles')
+                .select('*')
+                .order('nombre');
+
+            if (error) throw error;
+
+            const usuarios = data || [];
+            const contador = document.getElementById('usuariosCount');
+            if (contador) contador.textContent = `${usuarios.length} ${usuarios.length === 1 ? 'usuario' : 'usuarios'}`;
+
+            tbody.innerHTML = usuarios.length
+                ? usuarios.map(usuario => `<tr>
+                        <td><b>${escaparTexto(usuario.nombre || '-')}</b></td>
+                        <td>${escaparTexto(usuario.email || '-')}</td>
+                        <td>${usuario.rol === 'ADMIN'
+                            ? '<span class="badge-estado badge-emitida">Administrador</span>'
+                            : '<span class="badge-estado" style="background:#e0e7ff;color:#3730a3;">Cajero</span>'}</td>
+                        <td>${usuario.activo === false
+                            ? '<span style="color:#b91c1c;font-weight:600;">Inactivo</span>'
+                            : '<span style="color:#059669;font-weight:600;">Activo</span>'}</td>
+                        <td class="td-acciones">
+                            <button class="btn-icon btn-editar" title="Editar" onclick="abrirEditarUsuario('${usuario.id}')">✏️</button>
+                            <button class="btn-icon btn-stock" title="Cambiar contraseña" onclick="abrirCambiarPassword('${usuario.id}')">🔑</button>
+                        </td>
+                    </tr>`).join('')
+                : '<tr><td colspan="5" class="empty">No hay usuarios</td></tr>';
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty">Falta configurar los usuarios. Ejecuta sql/018 en Supabase.</td></tr>';
+        }
+    }
+
+    window.abrirEditarUsuario = async function (id) {
+        const { data, error } = await supabaseClient.from('perfiles').select('*').eq('id', id).single();
+        if (error || !data) return mostrarNotificacion('No se pudo abrir el usuario', 'error');
+
+        usuarioEditandoId = id;
+        document.getElementById('usuarioNombre').value = data.nombre || '';
+        document.getElementById('usuarioRol').value = data.rol || 'CAJERO';
+        document.getElementById('usuarioActivo').checked = data.activo !== false;
+        document.getElementById('modalUsuario').classList.remove('hidden');
+    };
+
+    window.cerrarModalUsuario = function () {
+        document.getElementById('modalUsuario').classList.add('hidden');
+        usuarioEditandoId = null;
+    };
+
+    window.guardarUsuario = async function () {
+        if (!usuarioEditandoId) return;
+
+        const nombre = document.getElementById('usuarioNombre').value.trim();
+        const rol = document.getElementById('usuarioRol').value;
+        const activo = document.getElementById('usuarioActivo').checked;
+
+        if (!nombre) return mostrarNotificacion('Escribe el nombre', 'error');
+
+        const esMiUsuario = window.usuarioActual && window.usuarioActual.id === usuarioEditandoId;
+        if (esMiUsuario && !activo) return mostrarNotificacion('No puedes desactivar tu propio usuario', 'error');
+        if (esMiUsuario && rol !== 'ADMIN') return mostrarNotificacion('No puedes quitarte el rol de administrador', 'error');
+
+        try {
+            const { error } = await supabaseClient
+                .from('perfiles')
+                .update({ nombre, rol, activo })
+                .eq('id', usuarioEditandoId);
+
+            if (error) throw error;
+
+            if (esMiUsuario && window.usuarioActual) {
+                window.usuarioActual.nombre = nombre;
+                try { localStorage.setItem('smartpos_perfil', JSON.stringify(window.usuarioActual)); } catch (e) { /* sin espacio */ }
+                const chip = document.getElementById('usuario-nombre');
+                if (chip) chip.textContent = nombre;
+            }
+
+            mostrarNotificacion('Usuario actualizado', 'success');
+            cerrarModalUsuario();
+            cargarUsuarios();
+        } catch (err) {
+            mostrarNotificacion('No se pudo guardar. ' + mensajeError(err), 'error');
+        }
+    };
+
+    window.abrirCambiarPassword = async function (id) {
+        const { data } = await supabaseClient.from('perfiles').select('nombre, email').eq('id', id).single();
+
+        passwordUsuarioId = id;
+        document.getElementById('passwordUsuarioNombre').textContent = data
+            ? `${data.nombre || ''} ${data.email ? '(' + data.email + ')' : ''}`
+            : '';
+        document.getElementById('passwordNueva').value = '';
+        document.getElementById('passwordRepetir').value = '';
+        document.getElementById('modalPassword').classList.remove('hidden');
+    };
+
+    window.cerrarModalPassword = function () {
+        document.getElementById('modalPassword').classList.add('hidden');
+        passwordUsuarioId = null;
+    };
+
+    window.guardarPassword = async function () {
+        if (!passwordUsuarioId) return;
+
+        const nueva = document.getElementById('passwordNueva').value;
+        const repetir = document.getElementById('passwordRepetir').value;
+
+        if (nueva.length < 6) return mostrarNotificacion('La contraseña debe tener al menos 6 caracteres', 'error');
+        if (nueva !== repetir) return mostrarNotificacion('Las contraseñas no coinciden', 'error');
+
+        try {
+            const { error } = await supabaseClient.rpc('admin_cambiar_password', {
+                p_user_id: passwordUsuarioId,
+                p_password: nueva
+            });
+
+            if (error) throw error;
+
+            mostrarNotificacion('Contraseña actualizada', 'success');
+            cerrarModalPassword();
+        } catch (err) {
+            mostrarNotificacion(String(err.message || 'No se pudo cambiar la contraseña'), 'error');
+        }
+    };
 
     // ==================== CLIENTES EN LA VENTA ====================
     function llenarSelectClientesVenta() {

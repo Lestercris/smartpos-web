@@ -5,11 +5,14 @@
 -- 1) Perfiles (nombre y rol de cada usuario de Auth)
 create table if not exists public.perfiles (
     id uuid primary key references auth.users(id) on delete cascade,
+    email text,
     nombre text not null,
     rol text not null default 'CAJERO' check (rol in ('ADMIN', 'CAJERO')),
     activo boolean not null default true,
     created_at timestamptz not null default now()
 );
+
+alter table public.perfiles add column if not exists email text;
 
 alter table public.perfiles enable row level security;
 
@@ -29,6 +32,40 @@ $$;
 
 grant execute on function public.es_admin() to authenticated;
 
+-- 2b) Cambiar la contraseña de un usuario (solo administrador)
+create extension if not exists pgcrypto with schema extensions;
+
+create or replace function public.admin_cambiar_password(
+    p_user_id uuid,
+    p_password text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+    if not public.es_admin() then
+        raise exception 'Solo el administrador puede cambiar contraseñas';
+    end if;
+
+    if length(coalesce(p_password, '')) < 6 then
+        raise exception 'La contraseña debe tener al menos 6 caracteres';
+    end if;
+
+    update auth.users
+       set encrypted_password = crypt(p_password, gen_salt('bf')),
+           updated_at = now()
+     where id = p_user_id;
+
+    if not found then
+        raise exception 'Usuario no encontrado';
+    end if;
+end;
+$$;
+
+grant execute on function public.admin_cambiar_password(uuid, text) to authenticated;
+
 -- 3) Crear perfil automáticamente al crear un usuario en Auth
 create or replace function public.crear_perfil_nuevo()
 returns trigger
@@ -46,9 +83,10 @@ begin
         v_rol := case when not exists (select 1 from public.perfiles) then 'ADMIN' else 'CAJERO' end;
     end if;
 
-    insert into public.perfiles (id, nombre, rol)
+    insert into public.perfiles (id, email, nombre, rol)
     values (
         new.id,
+        new.email,
         coalesce(new.raw_user_meta_data->>'nombre', split_part(new.email, '@', 1)),
         v_rol
     )
@@ -64,9 +102,10 @@ create trigger on_auth_user_created
     for each row execute function public.crear_perfil_nuevo();
 
 -- 4) Perfiles para los usuarios que ya existan (el más antiguo queda como ADMIN)
-insert into public.perfiles (id, nombre, rol)
+insert into public.perfiles (id, email, nombre, rol)
 select
     id,
+    email,
     coalesce(raw_user_meta_data->>'nombre', split_part(email, '@', 1)),
     case
         when row_number() over (order by created_at) = 1 then 'ADMIN'

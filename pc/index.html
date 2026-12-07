@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207k">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207k">
+    <link rel="stylesheet" href="css/styles.css?v=20261207l">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207l">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -102,6 +102,7 @@
                     <button class="tab-btn" data-tab="tab-clientes" onclick="cambiarTab('tab-clientes')">Clientes</button>
                     <button class="tab-btn" data-tab="tab-proveedores" onclick="cambiarTab('tab-proveedores')">Proveedores</button>
                     <button class="tab-btn" data-tab="tab-ajustes" onclick="cambiarTab('tab-ajustes')">Ajustes</button>
+                    <button class="tab-btn" data-tab="tab-usuarios" onclick="cambiarTab('tab-usuarios')">Usuarios</button>
                 </div>
                 
                 <!-- ================= PESTAÑA: COMPROBANTES ================= -->
@@ -467,8 +468,66 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- ================= PESTAÑA: USUARIOS ================= -->
+                <div id="tab-usuarios" class="tab-content">
+                    <div class="card-inner mb-20">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+                            <h3 style="margin:0;">Usuarios del sistema</h3>
+                            <span class="cart-count" id="usuariosCount">0</span>
+                        </div>
+                        <p style="font-size:13px; color:#64748b; margin-bottom:16px;">
+                            Para crear una cuenta nueva, hazlo en Supabase → Authentication → Users.
+                            Aquí puedes cambiar el nombre, el rol y la contraseña.
+                        </p>
+
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+                                <tbody id="usuariosTableBody"><tr><td colspan="5" class="empty">Cargando...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
+
+        <!-- MODAL DE USUARIO -->
+        <div class="modal-overlay hidden" id="modalUsuario">
+            <div class="modal-box" style="max-width: 460px;">
+                <h2>Editar usuario</h2>
+                <div class="form-field mb-20"><label>Nombre</label><input type="text" id="usuarioNombre"></div>
+                <div class="form-field mb-20">
+                    <label>Rol</label>
+                    <select id="usuarioRol">
+                        <option value="CAJERO">Cajero (vende y opera caja)</option>
+                        <option value="ADMIN">Administrador (todo)</option>
+                    </select>
+                </div>
+                <div class="form-field prod-check mb-20">
+                    <input type="checkbox" id="usuarioActivo">
+                    <label for="usuarioActivo">Usuario activo</label>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="cerrarModalUsuario()">Cancelar</button>
+                    <button class="btn btn-primary" onclick="guardarUsuario()">Guardar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL DE CONTRASEÑA -->
+        <div class="modal-overlay hidden" id="modalPassword">
+            <div class="modal-box" style="max-width: 460px;">
+                <h2>Cambiar contraseña</h2>
+                <p id="passwordUsuarioNombre" style="font-size:13px; color:#64748b; margin-bottom:16px;"></p>
+                <div class="form-field mb-20"><label>Nueva contraseña</label><input type="password" id="passwordNueva" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></div>
+                <div class="form-field mb-20"><label>Repite la contraseña</label><input type="password" id="passwordRepetir" autocomplete="new-password"></div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="cerrarModalPassword()">Cancelar</button>
+                    <button class="btn btn-primary" onclick="guardarPassword()">Cambiar contraseña</button>
+                </div>
+            </div>
+        </div>
 
         <!-- MODAL DE CAJA -->
         <div class="modal-overlay hidden" id="modalCaja">
@@ -683,12 +742,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207k"></script>
-    <script src="js/auth.js?v=20261207k"></script>
-    <script src="js/offline.js?v=20261207k"></script>
-    <script src="js/pos.js?v=20261207k"></script>
-    <script src="js/realtime.js?v=20261207k"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207k"></script>
-    <script src="js/ventas.js?v=20261207k"></script>
+    <script src="js/db.js?v=20261207l"></script>
+    <script src="js/auth.js?v=20261207l"></script>
+    <script src="js/offline.js?v=20261207l"></script>
+    <script src="js/pos.js?v=20261207l"></script>
+    <script src="js/realtime.js?v=20261207l"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207l"></script>
+    <script src="js/ventas.js?v=20261207l"></script>
 </body>
 </html>
