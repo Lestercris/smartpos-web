@@ -34,10 +34,65 @@
     }
 
     function aplicarPermisos() {
-        const esAdmin = !!(window.usuarioActual && window.usuarioActual.rol === 'ADMIN');
+        const usuario = window.usuarioActual;
+        const rol = usuario ? usuario.rol : null;
+        const esSuper = rol === 'SUPER_ADMIN';
+        const esAdmin = esSuper || rol === 'ADMIN';
+        const permisos = (usuario && usuario.permisos) ? usuario.permisos : {};
 
+        const permitido = (modulo) => {
+            if (esSuper) return true;
+            if (permisos[modulo] === true) return true;
+            if (permisos[modulo] === false) return false;
+            return esAdmin;
+        };
+
+        const tabs = {
+            productos: 'tab-productos',
+            tickets: 'tab-comprobantes',
+            ventas: 'tab-ventas',
+            promos: 'tab-promos',
+            compras: 'tab-compras',
+            clientes: 'tab-clientes',
+            proveedores: 'tab-proveedores',
+            ajustes: 'tab-ajustes'
+        };
+
+        let primeraPermitida = null;
+
+        Object.entries(tabs).forEach(([modulo, tabId]) => {
+            const activo = permitido(modulo);
+            if (activo && !primeraPermitida) primeraPermitida = tabId;
+
+            const boton = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+            if (boton) boton.style.display = activo ? '' : 'none';
+
+            const contenido = document.getElementById(tabId);
+            if (contenido) {
+                if (!activo) contenido.classList.remove('active');
+                if (activo) contenido.classList.add('active');
+            }
+        });
+
+        // Si la pestaña activa no está permitida, se abre la primera disponible
+        if (primeraPermitida) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+
+            const primerBoton = document.querySelector(`.tab-btn[data-tab="${primeraPermitida}"]`);
+            if (primerBoton) primerBoton.classList.add('active');
+
+            const primerContenido = document.getElementById(primeraPermitida);
+            if (primerContenido) primerContenido.classList.add('active');
+        }
+
+        const puedeAdministrar = esSuper || Object.keys(tabs).some(permitido);
         document.querySelectorAll('[data-solo-admin]').forEach((el) => {
-            el.style.display = esAdmin ? '' : 'none';
+            el.style.display = puedeAdministrar ? '' : 'none';
+        });
+
+        document.querySelectorAll('[data-super-admin]').forEach((el) => {
+            el.style.display = esSuper ? '' : 'none';
         });
     }
 
@@ -66,12 +121,14 @@
             ? {
                 id: userId,
                 nombre: perfil.nombre || (email || '').split('@')[0] || 'Vendedor',
-                rol: perfil.rol || 'ADMIN'
+                rol: perfil.rol || 'ADMIN',
+                permisos: perfil.permisos || {}
             }
             : {
                 id: userId,
                 nombre: (email || '').split('@')[0] || 'Vendedor',
-                rol: 'ADMIN'
+                rol: 'ADMIN',
+                permisos: {}
             };
 
         try {

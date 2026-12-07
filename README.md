@@ -59,7 +59,9 @@ movil/
 
 - La app pide **usuario y contraseña** (Supabase Auth). Sin sesión no se cargan datos.
 - Con el script 018, la base queda **cerrada a usuarios autenticados**; el escáner móvil conserva únicamente permiso para insertar en `escaneos`.
-- Roles: `ADMIN` (todo) y `CAJERO` (vender y caja). El primer usuario creado queda como administrador.
+- Roles: `SUPER_ADMIN` (todo y backoffice), `ADMIN` (todo menos usuarios) y `CAJERO` (vender y caja).
+- **Backoffice independiente** en `pc/admin/`: solo el super administrador gestiona usuarios, roles, permisos por módulo y contraseñas.
+- El primer usuario creado queda como **SUPER_ADMIN** automáticamente.
 
 ## Configuración
 
@@ -101,6 +103,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 16. `sql/016_compras.sql` — tablas de compras y función que da entrada al stock.
 17. `sql/017_comprobantes.sql` — tipo de comprobante (ticket/boleta/factura) y anulación automática al devolver todo.
 18. `sql/018_usuarios_roles.sql` — login con Supabase Auth, perfiles/roles y cierre de permisos a usuarios autenticados.
+19. `sql/019_super_admin.sql` — super administrador, permisos por módulo y backoffice de usuarios.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

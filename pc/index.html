@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207l">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207l">
+    <link rel="stylesheet" href="css/styles.css?v=20261207m">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207m">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -36,6 +36,7 @@
         <div class="header-actions">
             <button id="btnCaja" class="btn btn-success" onclick="abrirModalAbrirCaja()">🟢 Abrir Caja</button>
             <button class="btn btn-primary" data-solo-admin onclick="abrirAdmin()">⚙️ Administración</button>
+            <a class="btn btn-secondary" data-super-admin href="admin/" style="display:none;">🛡️ Backoffice</a>
             <div id="offline-badge" class="status offline hidden"></div>
             <div id="connection-status" class="status disconnected">Desconectado</div>
             <div id="usuario-chip" class="usuario-chip hidden">
@@ -102,7 +103,6 @@
                     <button class="tab-btn" data-tab="tab-clientes" onclick="cambiarTab('tab-clientes')">Clientes</button>
                     <button class="tab-btn" data-tab="tab-proveedores" onclick="cambiarTab('tab-proveedores')">Proveedores</button>
                     <button class="tab-btn" data-tab="tab-ajustes" onclick="cambiarTab('tab-ajustes')">Ajustes</button>
-                    <button class="tab-btn" data-tab="tab-usuarios" onclick="cambiarTab('tab-usuarios')">Usuarios</button>
                 </div>
                 
                 <!-- ================= PESTAÑA: COMPROBANTES ================= -->
@@ -469,26 +469,7 @@
                     </div>
                 </div>
 
-                <!-- ================= PESTAÑA: USUARIOS ================= -->
-                <div id="tab-usuarios" class="tab-content">
-                    <div class="card-inner mb-20">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
-                            <h3 style="margin:0;">Usuarios del sistema</h3>
-                            <span class="cart-count" id="usuariosCount">0</span>
-                        </div>
-                        <p style="font-size:13px; color:#64748b; margin-bottom:16px;">
-                            Para crear una cuenta nueva, hazlo en Supabase → Authentication → Users.
-                            Aquí puedes cambiar el nombre, el rol y la contraseña.
-                        </p>
-
-                        <div class="table-responsive">
-                            <table class="data-table">
-                                <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
-                                <tbody id="usuariosTableBody"><tr><td colspan="5" class="empty">Cargando...</td></tr></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                <!-- ================= PESTAÑA: USUARIOS (gestionada en el backoffice) ================= -->
             </div>
         </section>
 
@@ -742,12 +723,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207l"></script>
-    <script src="js/auth.js?v=20261207l"></script>
-    <script src="js/offline.js?v=20261207l"></script>
-    <script src="js/pos.js?v=20261207l"></script>
-    <script src="js/realtime.js?v=20261207l"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207l"></script>
-    <script src="js/ventas.js?v=20261207l"></script>
+    <script src="js/db.js?v=20261207m"></script>
+    <script src="js/auth.js?v=20261207m"></script>
+    <script src="js/offline.js?v=20261207m"></script>
+    <script src="js/pos.js?v=20261207m"></script>
+    <script src="js/realtime.js?v=20261207m"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207m"></script>
+    <script src="js/ventas.js?v=20261207m"></script>
 </body>
 </html>

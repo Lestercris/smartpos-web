@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backoffice · SmartPOS</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="../css/styles.css?v=20261207m">
+    <style>
+        .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
+        .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
+        .bo-permisos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 8px;
+            margin: 14px 0 18px;
+        }
+        .bo-permiso {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 10px 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 9px;
+            background: #f9fafb;
+            font-size: 13px;
+            color: #334155;
+            cursor: pointer;
+        }
+        .bo-permiso input { width: 17px; height: 17px; cursor: pointer; }
+        .bo-badge-rol {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .bo-rol-super { background: #fef3c7; color: #92400e; }
+        .bo-rol-admin { background: #e0e7ff; color: #3730a3; }
+        .bo-rol-cajero { background: #e2e8f0; color: #334155; }
+        .bo-denied {
+            max-width: 520px;
+            margin: 80px auto;
+            padding: 34px;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px -24px rgba(15, 23, 42, 0.4);
+            text-align: center;
+        }
+        .bo-denied h2 { color: #b91c1c; margin-bottom: 10px; }
+        .bo-denied p { color: #64748b; font-size: 14px; line-height: 1.6; }
+        @media (max-width: 600px) {
+            .bo-wrap { padding: 0 12px; margin: 16px auto; }
+            .bo-permisos-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN -->
+    <div id="bo-login" class="login-view hidden">
+        <form class="login-card" onsubmit="event.preventDefault(); entrar();">
+            <h1>Backoffice</h1>
+            <p class="login-sub">Acceso solo para el super administrador</p>
+
+            <label for="boEmail">Correo</label>
+            <input type="email" id="boEmail" autocomplete="username" placeholder="tu@correo.com" required>
+
+            <label for="boPassword">Contraseña</label>
+            <input type="password" id="boPassword" autocomplete="current-password" placeholder="••••••••" required>
+
+            <button type="submit" class="btn btn-primary" id="boBtnLogin">Entrar</button>
+            <p id="boError" class="login-error"></p>
+        </form>
+    </div>
+
+    <!-- SIN PERMISO -->
+    <div id="bo-denied" class="bo-denied hidden">
+        <h2>Acceso restringido</h2>
+        <p>Este backoffice es solo para el <b>super administrador</b>.</p>
+        <p>Tu usuario no tiene ese rol. Si crees que es un error, pide al super administrador que te lo asigne.</p>
+        <p style="margin-top:18px;"><a class="btn btn-secondary" href="../index.html">← Volver al POS</a></p>
+    </div>
+
+    <!-- APLICACIÓN -->
+    <div id="bo-app" class="hidden">
+        <header class="app-header">
+            <h1>SmartPOS · Backoffice</h1>
+            <div class="header-actions">
+                <a class="btn btn-secondary" href="../index.html">← Volver al POS</a>
+                <div class="usuario-chip">
+                    <span id="boUsuario"></span>
+                    <button class="btn-salir" onclick="salir()">Salir</button>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div class="bo-wrap">
+                <div class="admin-card">
+                    <div class="admin-header">
+                        <h2>Usuarios y permisos</h2>
+                        <div class="admin-actions">
+                            <button class="btn btn-secondary" onclick="cargarUsuarios()">↻ Actualizar</button>
+                        </div>
+                    </div>
+
+                    <p class="bo-ayuda">
+                        Las cuentas se crean en <b>Supabase → Authentication → Users</b>.
+                        Aquí puedes cambiar el nombre, el rol, los módulos permitidos y la contraseña.
+                    </p>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Correo</th>
+                                    <th>Rol</th>
+                                    <th>Módulos</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="boUsuarios">
+                                <tr><td colspan="6" class="empty">Cargando...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL EDITAR USUARIO -->
+    <div class="modal-overlay hidden" id="boModalUsuario">
+        <div class="modal-box" style="max-width: 480px;">
+            <h2>Editar usuario</h2>
+
+            <div class="form-field mb-20">
+                <label>Nombre</label>
+                <input type="text" id="boNombre">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Rol</label>
+                <select id="boRol">
+                    <option value="CAJERO">Cajero</option>
+                    <option value="ADMIN">Administrador</option>
+                    <option value="SUPER_ADMIN">Super administrador</option>
+                </select>
+            </div>
+
+            <div class="form-field prod-check mb-20">
+                <input type="checkbox" id="boActivo">
+                <label for="boActivo">Usuario activo</label>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalUsuario')">Cancelar</button>
+                <button class="btn btn-primary" onclick="guardarUsuario()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PERMISOS -->
+    <div class="modal-overlay hidden" id="boModalPermisos">
+        <div class="modal-box" style="max-width: 640px;">
+            <h2 id="boPermisosTitulo">Permisos por módulo</h2>
+
+            <div class="form-field mb-20">
+                <label>Copiar permisos de otro usuario</label>
+                <select id="boCopiarDe" onchange="copiarPermisos(this.value)">
+                    <option value="">— No copiar —</option>
+                </select>
+            </div>
+
+            <div class="bo-permisos-grid" id="boPermisosGrid"></div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalPermisos')">Cancelar</button>
+                <button class="btn btn-primary" onclick="guardarPermisos()">Guardar permisos</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CONTRASEÑA -->
+    <div class="modal-overlay hidden" id="boModalPassword">
+        <div class="modal-box" style="max-width: 460px;">
+            <h2>Cambiar contraseña</h2>
+            <p id="boPasswordUsuario" style="font-size: 13px; color: #64748b; margin-bottom: 16px;"></p>
+
+            <div class="form-field mb-20">
+                <label>Nueva contraseña</label>
+                <input type="password" id="boPasswordNueva" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Repite la contraseña</label>
+                <input type="password" id="boPasswordRepetir" autocomplete="new-password">
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalPassword')">Cancelar</button>
+                <button class="btn btn-primary" onclick="guardarPassword()">Cambiar contraseña</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/db.js?v=20261207m"></script>
+    <script src="admin.js?v=20261207m"></script>
+</body>
+</html>
