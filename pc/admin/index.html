@@ -6,7 +6,7 @@
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208b">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208c">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -89,7 +89,25 @@
             margin-bottom: 6px;
         }
         .bo-kpi b { font-size: 1.5rem; color: #0f172a; }
-        .bo-chart {
+        tr.bo-fila-click { cursor: pointer; }
+        tr.bo-fila-click:hover { background: #f1f5f9; }
+        .bo-venta-totales {
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            font-size: 14px;
+            color: #334155;
+        }
+        .bo-venta-totales div { display: flex; justify-content: space-between; gap: 12px; }
+        .bo-venta-totales .bo-total {
+            font-weight: 800;
+            color: #0f172a;
+            border-top: 1px dashed #e2e8f0;
+            padding-top: 10px;
+            margin-top: 4px;
+            font-size: 18px;
+        }        .bo-chart {
             position: relative;
             height: 230px;
             padding: 6px 2px 0;
@@ -119,7 +137,25 @@
         }
         .bo-lista-item b { color: #b45309; }
         @media (max-width: 900px) {
-            .bo-chart {
+            tr.bo-fila-click { cursor: pointer; }
+        tr.bo-fila-click:hover { background: #f1f5f9; }
+        .bo-venta-totales {
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            font-size: 14px;
+            color: #334155;
+        }
+        .bo-venta-totales div { display: flex; justify-content: space-between; gap: 12px; }
+        .bo-venta-totales .bo-total {
+            font-weight: 800;
+            color: #0f172a;
+            border-top: 1px dashed #e2e8f0;
+            padding-top: 10px;
+            margin-top: 4px;
+            font-size: 18px;
+        }        .bo-chart {
             position: relative;
             height: 230px;
             padding: 6px 2px 0;
@@ -326,6 +362,27 @@
         </main>
     </div>
 
+    <!-- MODAL DETALLE DE VENTA -->
+    <div class="modal-overlay hidden" id="boModalVenta">
+        <div class="modal-box" style="max-width: 760px;">
+            <h2 id="boVentaTitulo">Venta</h2>
+            <div id="boVentaInfo" class="bo-ayuda"></div>
+
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Producto</th><th>Precio</th><th>Vendidas</th><th>Devueltas</th><th>Neto</th><th>Total</th></tr></thead>
+                    <tbody id="boVentaBody"></tbody>
+                </table>
+            </div>
+
+            <div id="boVentaTotales" class="bo-venta-totales"></div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalVenta')">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL CREAR USUARIO -->
     <div class="modal-overlay hidden" id="boModalCrear">
         <div class="modal-box" style="max-width: 480px;">
@@ -488,7 +545,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208b"></script>
-    <script src="admin.js?v=20261208b"></script>
+    <script src="../js/db.js?v=20261208c"></script>
+    <script src="admin.js?v=20261208c"></script>
 </body>
 </html>

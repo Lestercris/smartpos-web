@@ -298,7 +298,7 @@ async function cargarDashboard() {
             : '<p class="empty">Todo el stock está bien</p>';
 
         $('boUltimasVentas').innerHTML = (ultimasVentas.data || []).length
-            ? ultimasVentas.data.map(v => `<tr>
+            ? ultimasVentas.data.map(v => `<tr class="bo-fila-click" onclick="abrirVenta(${v.id})">
                     <td>#${String(v.id).padStart(6, '0')}</td>
                     <td>${escapar(v.usuario || '-')}</td>
                     <td>$${Number(v.total || 0).toFixed(2)}</td>
@@ -453,6 +453,87 @@ function escapar(texto) {
 function cerrarModal(id) {
     $(id).classList.add('hidden');
 }
+
+window.abrirVenta = async function (id) {
+    $('boVentaTitulo').textContent = 'Venta #' + String(id).padStart(6, '0');
+    $('boVentaInfo').textContent = 'Cargando...';
+    $('boVentaBody').innerHTML = '';
+    $('boVentaTotales').innerHTML = '';
+    $('boModalVenta').classList.remove('hidden');
+
+    try {
+        const { data: venta, error } = await supabaseClient
+            .from('ventas')
+            .select(`
+                *,
+                venta_detalles ( *, productos (nombre) ),
+                devoluciones ( devolucion_detalles ( producto_id, cantidad ) )
+            `)
+            .eq('id', id)
+            .single();
+
+        if (error || !venta) throw new Error('Venta no encontrada');
+
+        const devueltas = {};
+        (venta.devoluciones || []).forEach(dev => {
+            (dev.devolucion_detalles || []).forEach(x => {
+                devueltas[x.producto_id] = (devueltas[x.producto_id] || 0) + Number(x.cantidad || 0);
+            });
+        });
+
+        const anulada = String(venta.estado || '').toUpperCase() === 'ANULADA';
+
+        const filas = (venta.venta_detalles || []).map(d => {
+            const precio = Number(d.precio_unitario || 0);
+            const vendidas = Number(d.cantidad || 0);
+            const devuelta = devueltas[d.producto_id] || 0;
+            const neta = Math.max(0, vendidas - devuelta);
+
+            return {
+                nombre: d.productos ? d.productos.nombre : 'Producto',
+                precio,
+                vendidas,
+                devuelta,
+                neta,
+                total: precio * neta
+            };
+        });
+
+        $('boVentaBody').innerHTML = filas.length
+            ? filas.map(f => `<tr>
+                    <td>${escapar(f.nombre)}</td>
+                    <td>$${f.precio.toFixed(2)}</td>
+                    <td>${f.vendidas}</td>
+                    <td>${f.devuelta}</td>
+                    <td>${f.neta}</td>
+                    <td>$${f.total.toFixed(2)}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="6" class="empty">Sin líneas</td></tr>';
+
+        const base = filas.reduce((s, f) => s + f.total, 0);
+        const total = anulada ? 0 : Number(venta.total || 0);
+        const descuento = Number(venta.descuento || 0);
+        const iva = anulada ? 0 : Math.max(0, total - base + descuento);
+        const devuelto = Number(venta.total_devuelto || 0);
+
+        $('boVentaInfo').innerHTML = `
+            <b>Fecha:</b> ${new Date(venta.created_at).toLocaleString()}<br>
+            <b>Empleado:</b> ${escapar(venta.usuario || '-')}<br>
+            <b>Comprobante:</b> ${escapar(venta.tipo_comprobante || 'TICKET')} · <b>Pago:</b> ${escapar(venta.metodo_pago || '-')}<br>
+            <b>Estado:</b> ${anulada ? 'Anulada' : 'Válida'}
+        `;
+
+        $('boVentaTotales').innerHTML = `
+            <div><span>Subtotal</span><span>$${base.toFixed(2)}</span></div>
+            <div><span>IVA</span><span>$${iva.toFixed(2)}</span></div>
+            ${descuento > 0 ? `<div><span>Descuento</span><span>-$${descuento.toFixed(2)}</span></div>` : ''}
+            ${devuelto > 0 ? `<div><span>Devuelto (ya descontado)</span><span>$${devuelto.toFixed(2)}</span></div>` : ''}
+            <div class="bo-total"><span>TOTAL</span><span>$${total.toFixed(2)}</span></div>
+        `;
+    } catch (err) {
+        $('boVentaInfo').textContent = 'No se pudo cargar la venta';
+    }
+};
 
 window.abrirCrearUsuario = function () {
     $('boCrearNombre').value = '';
