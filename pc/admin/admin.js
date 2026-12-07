@@ -81,6 +81,7 @@ async function iniciar() {
         try { await supabaseClient.rpc('registrar_mi_acceso'); } catch (err) { /* opcional */ }
 
         await cargarUsuarios();
+        cargarDashboard();
     } catch (err) {
         mostrarLogin();
     }
@@ -117,6 +118,100 @@ async function entrar() {
 async function salir() {
     try { await supabaseClient.auth.signOut(); } catch (err) { /* sin conexión */ }
     window.location.href = '../index.html';
+}
+
+function inicioDelDia() {
+    const fecha = new Date();
+    fecha.setHours(0, 0, 0, 0);
+    return fecha.toISOString();
+}
+
+function inicioDelMes() {
+    const fecha = new Date();
+    fecha.setDate(1);
+    fecha.setHours(0, 0, 0, 0);
+    return fecha.toISOString();
+}
+
+async function cargarDashboard() {
+    const set = (id, valor) => { const el = $(id); if (el) el.textContent = valor; };
+
+    try {
+        const [ventasHoy, comprasMes, ultimasVentas, ultimasCompras, productos, perfiles] = await Promise.all([
+            supabaseClient.from('ventas').select('id,total,estado,total_devuelto,usuario,created_at').gte('created_at', inicioDelDia()),
+            supabaseClient.from('compras').select('total,created_at').gte('created_at', inicioDelMes()),
+            supabaseClient.from('ventas').select('id,total,estado,usuario,created_at').order('created_at', { ascending: false }).limit(8),
+            supabaseClient.from('compras').select('id,total,created_at,proveedores(nombre)').order('created_at', { ascending: false }).limit(5),
+            supabaseClient.from('productos').select('id,nombre,stock,stock_minimo').eq('activo', true),
+            supabaseClient.from('perfiles').select('id,activo,bloqueado')
+        ]);
+
+        const ventas = ventasHoy.data || [];
+        const validas = ventas.filter(v => String(v.estado || '').toUpperCase() !== 'ANULADA');
+        const dinero = validas.reduce((s, v) => s + Number(v.total || 0), 0);
+        const devuelto = ventas.reduce((s, v) => s + Number(v.total_devuelto || 0), 0);
+
+        set('dashVentas', String(validas.length));
+        set('dashDinero', '$' + dinero.toFixed(2));
+        set('dashDevuelto', '$' + devuelto.toFixed(2));
+
+        const stocks = (productos.data || []).filter(p => Number(p.stock || 0) <= Number(p.stock_minimo || 0));
+        set('dashStockBajo', String(stocks.length));
+
+        set('dashCompras', '$' + (comprasMes.data || []).reduce((s, c) => s + Number(c.total || 0), 0).toFixed(2));
+        set('dashEmpleados', String((perfiles.data || []).filter(p => p.activo !== false && p.bloqueado !== true).length));
+
+        const mapa = {};
+        ventas.forEach(v => {
+            const nombre = v.usuario || 'Sin nombre';
+            if (!mapa[nombre]) mapa[nombre] = { ventas: 0, total: 0, devuelto: 0, anuladas: 0 };
+
+            if (String(v.estado || '').toUpperCase() === 'ANULADA') {
+                mapa[nombre].anuladas++;
+            } else {
+                mapa[nombre].ventas++;
+                mapa[nombre].total += Number(v.total || 0);
+            }
+
+            mapa[nombre].devuelto += Number(v.total_devuelto || 0);
+        });
+
+        const filas = Object.entries(mapa).sort((a, b) => b[1].total - a[1].total);
+        $('boVentasEmpleado').innerHTML = filas.length
+            ? filas.map(([nombre, datos]) => `<tr>
+                    <td><b>${escapar(nombre)}</b></td>
+                    <td>${datos.ventas}</td>
+                    <td>$${datos.total.toFixed(2)}</td>
+                    <td>$${datos.devuelto.toFixed(2)}</td>
+                    <td>${datos.anuladas}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="5" class="empty">Sin ventas hoy</td></tr>';
+
+        $('boStockBajo').innerHTML = stocks.length
+            ? stocks.sort((a, b) => Number(a.stock) - Number(b.stock)).slice(0, 10).map(p => `<div class="bo-lista-item">
+                    <span>${escapar(p.nombre)}</span><b>${p.stock} / mín ${p.stock_minimo || 0}</b>
+                </div>`).join('')
+            : '<p class="empty">Todo el stock está bien</p>';
+
+        $('boUltimasVentas').innerHTML = (ultimasVentas.data || []).length
+            ? ultimasVentas.data.map(v => `<tr>
+                    <td>#${String(v.id).padStart(6, '0')}</td>
+                    <td>${escapar(v.usuario || '-')}</td>
+                    <td>$${Number(v.total || 0).toFixed(2)}</td>
+                    <td>${String(v.estado || '').toUpperCase() === 'ANULADA' ? 'Anulada' : 'Válida'}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="4" class="empty">Sin ventas</td></tr>';
+
+        $('boUltimasCompras').innerHTML = (ultimasCompras.data || []).length
+            ? ultimasCompras.data.map(c => `<tr>
+                    <td>${new Date(c.created_at).toLocaleDateString()}</td>
+                    <td>${c.proveedores ? escapar(c.proveedores.nombre) : '-'}</td>
+                    <td>$${Number(c.total || 0).toFixed(2)}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="3" class="empty">Sin compras</td></tr>';
+    } catch (err) {
+        /* si alguna tabla falla, se dejan los valores por defecto */
+    }
 }
 
 async function cargarUsuarios() {

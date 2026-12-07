@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261207y">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208a">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -57,7 +57,64 @@
             margin-bottom: 4px;
         }
         .bo-ventas-resumen .bo-dato b { font-size: 1.1rem; color: #0f172a; }
-        .bo-rol-super { background: #fef3c7; color: #92400e; }
+        .bo-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .bo-kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .bo-kpi {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 14px 16px;
+            box-shadow: 0 10px 24px -22px rgba(15, 23, 42, 0.6);
+        }
+        .bo-kpi span {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 6px;
+        }
+        .bo-kpi b { font-size: 1.5rem; color: #0f172a; }
+        .bo-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .bo-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .bo-lista-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 11px;
+            border: 1px solid #f1f5f9;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #334155;
+        }
+        .bo-lista-item b { color: #b45309; }
+        @media (max-width: 900px) {
+            .bo-grid-2 { grid-template-columns: 1fr; }
+        }        .bo-rol-super { background: #fef3c7; color: #92400e; }
         .bo-rol-admin { background: #e0e7ff; color: #3730a3; }
         .bo-rol-gerente { background: #dcfce7; color: #166534; }
         .bo-rol-cajero { background: #e2e8f0; color: #334155; }
@@ -121,6 +178,68 @@
 
         <main>
             <div class="bo-wrap">
+                <div class="bo-topbar">
+                    <div>
+                        <h2 style="margin: 0;">Panel de control</h2>
+                        <p class="bo-ayuda" style="margin: 4px 0 0;">Resumen del negocio en tiempo real.</p>
+                    </div>
+                    <div class="admin-actions">
+                        <a class="btn btn-primary" href="../index.html">🛒 Vender en el POS</a>
+                        <button class="btn btn-secondary" onclick="cargarDashboard()">↻ Actualizar panel</button>
+                    </div>
+                </div>
+
+                <div class="bo-kpis">
+                    <div class="bo-kpi"><span>Ventas hoy</span><b id="dashVentas">0</b></div>
+                    <div class="bo-kpi"><span>Dinero hoy</span><b id="dashDinero">$0.00</b></div>
+                    <div class="bo-kpi"><span>Devuelto hoy</span><b id="dashDevuelto">$0.00</b></div>
+                    <div class="bo-kpi"><span>Stock bajo</span><b id="dashStockBajo">0</b></div>
+                    <div class="bo-kpi"><span>Compras del mes</span><b id="dashCompras">$0.00</b></div>
+                    <div class="bo-kpi"><span>Empleados activos</span><b id="dashEmpleados">0</b></div>
+                </div>
+
+                <div class="bo-grid-2">
+                    <div class="admin-card">
+                        <div class="admin-header"><h2>Ventas por empleado (hoy)</h2></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Empleado</th><th>Ventas</th><th>Total</th><th>Devuelto</th><th>Anuladas</th></tr></thead>
+                                <tbody id="boVentasEmpleado"><tr><td colspan="5" class="empty">Cargando...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="admin-card">
+                        <div class="admin-header">
+                            <h2>Stock bajo</h2>
+                            <div class="admin-actions"><a class="btn btn-secondary btn-sm" href="../index.html">Reponer</a></div>
+                        </div>
+                        <div id="boStockBajo" class="bo-lista"><p class="empty">Cargando...</p></div>
+                    </div>
+                </div>
+
+                <div class="bo-grid-2">
+                    <div class="admin-card">
+                        <div class="admin-header"><h2>Últimas ventas</h2></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Ticket</th><th>Empleado</th><th>Total</th><th>Estado</th></tr></thead>
+                                <tbody id="boUltimasVentas"><tr><td colspan="4" class="empty">Cargando...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="admin-card">
+                        <div class="admin-header"><h2>Últimas compras</h2></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Fecha</th><th>Proveedor</th><th>Total</th></tr></thead>
+                                <tbody id="boUltimasCompras"><tr><td colspan="3" class="empty">Cargando...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="admin-card">
                     <div class="admin-header">
                         <h2>Usuarios y permisos</h2>
@@ -346,7 +465,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261207y"></script>
-    <script src="admin.js?v=20261207y"></script>
+    <script src="../js/db.js?v=20261208a"></script>
+    <script src="admin.js?v=20261208a"></script>
 </body>
 </html>
