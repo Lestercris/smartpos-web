@@ -2376,8 +2376,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('ticketResultado').classList.remove('hidden');
         document.getElementById('tk-titulo').textContent = 'Ticket #' + String(v.id).padStart(6, '0');
 
-        // Si la venta está anulada, todo volvió al inventario
-        const anulada = v.estado === 'ANULADA';
+        // Si la venta está anulada o ya se devolvió todo, todo volvió al inventario
+        const todoDevuelto = (v.detalles || []).length > 0 &&
+            (v.detalles || []).every(d => Number(d.cantidad_devuelta || 0) >= Number(d.cantidad));
+        const anulada = v.estado === 'ANULADA' || todoDevuelto;
         const totalVenta = anulada ? 0 : Number(v.total);
 
         // Importe devuelto (con IVA) según las líneas devueltas

@@ -275,15 +275,20 @@ const VentasModule = (() => {
 
         try {
             const detalles = await obtenerDetalles(id);
+            const devueltos = await obtenerDevueltos(id);
             ventaActual = venta;
-            mostrarDetalle(venta, detalles);
+            mostrarDetalle(venta, detalles, devueltos);
         } catch (err) {
             toast('No se pudo abrir la venta', 'error');
         }
     };
 
-    function mostrarDetalle(venta, detalles) {
-        const anulada = esAnulada(venta);
+    function mostrarDetalle(venta, detalles, devueltos) {
+        const mapaDevueltos = devueltos || {};
+        const unidadesVendidas = (detalles || []).reduce((s, d) => s + Number(d.cantidad || 0), 0);
+        const unidadesDevueltas = (detalles || []).reduce((s, d) => s + Number(mapaDevueltos[d.producto_id] || 0), 0);
+        const todoDevuelto = unidadesVendidas > 0 && unidadesDevueltas >= unidadesVendidas;
+        const anulada = esAnulada(venta) || todoDevuelto;
 
         document.getElementById('vd-titulo').textContent = 'Venta ' + folio(venta.id);
         document.getElementById('vd-info').innerHTML = `
@@ -391,7 +396,10 @@ const VentasModule = (() => {
         try {
             const detalles = await obtenerDetalles(venta.id);
             const devueltos = await obtenerDevueltos(venta.id);
-            const anulada = String(venta.estado || '').toUpperCase() === 'ANULADA';
+            const unidadesVendidas = (detalles || []).reduce((s, d) => s + Number(d.cantidad || 0), 0);
+            const unidadesDevueltas = (detalles || []).reduce((s, d) => s + Number(devueltos[d.producto_id] || 0), 0);
+            const anulada = String(venta.estado || '').toUpperCase() === 'ANULADA' ||
+                (unidadesVendidas > 0 && unidadesDevueltas >= unidadesVendidas);
 
             // El ticket se reimprime con lo que queda de la venta (sin lo devuelto)
             const itemsOriginales = (detalles || []).map(d => {
