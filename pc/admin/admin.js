@@ -10,6 +10,14 @@ const MODULOS = [
     ['ajustes', 'Ajustes']
 ];
 
+const ROLES = {
+    SUPER_ADMIN: { nombre: 'Super admin', clase: 'bo-rol-super' },
+    ADMIN: { nombre: 'Administrador', clase: 'bo-rol-admin' },
+    GERENTE: { nombre: 'Gerente', clase: 'bo-rol-gerente' },
+    CAJERO: { nombre: 'Cajero', clase: 'bo-rol-cajero' },
+    INVITADO: { nombre: 'Invitado', clase: 'bo-rol-invitado' }
+};
+
 let perfilActual = null;
 let usuarios = [];
 let editandoId = null;
@@ -61,9 +69,17 @@ async function iniciar() {
             return;
         }
 
+        if (perfil.bloqueado === true) {
+            mostrarDenegado();
+            return;
+        }
+
         perfilActual = perfil;
         $('boUsuario').textContent = perfil.nombre || perfil.email || 'Super administrador';
         mostrarApp();
+
+        try { await supabaseClient.rpc('registrar_mi_acceso'); } catch (err) { /* opcional */ }
+
         await cargarUsuarios();
     } catch (err) {
         mostrarLogin();
@@ -117,6 +133,7 @@ async function cargarUsuarios() {
 
         usuarios = data || [];
         renderUsuarios();
+        cargarAuditoria();
     } catch (err) {
         tbody.innerHTML = '<tr><td colspan="6" class="empty">No se pudieron cargar los usuarios. ¿Ejecutaste el sql/019?</td></tr>';
     }
@@ -124,6 +141,7 @@ async function cargarUsuarios() {
 
 function resumenModulos(usuario) {
     if (usuario.rol === 'SUPER_ADMIN') return 'Todos';
+    if (usuario.rol === 'INVITADO') return 'Solo lectura';
 
     const permisos = usuario.permisos || {};
     const activos = MODULOS.filter(([clave]) => permisos[clave] === true).length;
@@ -136,36 +154,76 @@ function renderUsuarios() {
     const tbody = $('boUsuarios');
 
     if (!usuarios.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty">No hay usuarios</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">No hay usuarios</td></tr>';
         return;
     }
 
     tbody.innerHTML = usuarios.map((usuario) => {
-        const claseRol = usuario.rol === 'SUPER_ADMIN'
-            ? 'bo-rol-super'
-            : (usuario.rol === 'ADMIN' ? 'bo-rol-admin' : 'bo-rol-cajero');
+        const infoRol = ROLES[usuario.rol] || ROLES.CAJERO;
+        const ultimo = usuario.ultimo_acceso
+            ? new Date(usuario.ultimo_acceso).toLocaleString()
+            : 'Nunca';
 
-        const nombreRol = usuario.rol === 'SUPER_ADMIN'
-            ? 'Super admin'
-            : (usuario.rol === 'ADMIN' ? 'Administrador' : 'Cajero');
-
-        const estado = usuario.activo === false
-            ? '<span style="color:#b91c1c;font-weight:600;">Inactivo</span>'
+        const estado = usuario.bloqueado
+            ? '<span style="color:#b91c1c;font-weight:600;">Bloqueado</span>'
             : '<span style="color:#059669;font-weight:600;">Activo</span>';
 
         return `<tr>
             <td><b>${escapar(usuario.nombre || '-')}</b></td>
             <td>${escapar(usuario.email || '-')}</td>
-            <td><span class="bo-badge-rol ${claseRol}">${nombreRol}</span></td>
+            <td><span class="bo-badge-rol ${infoRol.clase}">${infoRol.nombre}</span></td>
             <td>${resumenModulos(usuario)}</td>
+            <td>${ultimo}</td>
             <td>${estado}</td>
             <td class="td-acciones">
                 <button class="btn-icon btn-editar" title="Editar" onclick="abrirEditar('${usuario.id}')">✏️</button>
                 <button class="btn-icon btn-stock" title="Permisos" onclick="abrirPermisos('${usuario.id}')">🔐</button>
                 <button class="btn-icon btn-print" title="Contraseña" onclick="abrirPassword('${usuario.id}')">🔑</button>
+                <button class="btn-icon btn-ver" title="Duplicar" onclick="abrirDuplicar('${usuario.id}')">⧉</button>
+                <button class="btn-icon btn-editar" title="Ventas" onclick="abrirVentas('${usuario.id}')">📊</button>
+                <button class="btn-icon btn-eliminar" title="${usuario.bloqueado ? 'Desbloquear' : 'Bloquear'}" onclick="cambiarBloqueo('${usuario.id}')">${usuario.bloqueado ? '🔓' : '🔒'}</button>
             </td>
         </tr>`;
     }).join('');
+}
+
+async function cargarAuditoria() {
+    const tbody = $('boAuditoria');
+    if (!tbody) return;
+
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">Cargando...</td></tr>';
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('auditoria_usuarios')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(50);
+
+        if (error) throw error;
+
+        const entradas = data || [];
+
+        if (!entradas.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty">Todavía no hay cambios</td></tr>';
+            return;
+        }
+
+        const nombreDe = (id) => {
+            const usuario = usuarios.find(u => u.id === id);
+            return usuario ? (usuario.nombre || usuario.email) : '-';
+        };
+
+        tbody.innerHTML = entradas.map(entrada => `<tr>
+            <td>${new Date(entrada.created_at).toLocaleString()}</td>
+            <td>${escapar(entrada.actor_nombre || 'Sistema')}</td>
+            <td><b>${escapar(entrada.accion || '')}</b></td>
+            <td>${escapar(nombreDe(entrada.usuario_id))}</td>
+            <td>${escapar(entrada.detalle || '')}</td>
+        </tr>`).join('');
+    } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No se pudo cargar el historial</td></tr>';
+    }
 }
 
 function escapar(texto) {
@@ -180,6 +238,41 @@ function cerrarModal(id) {
     $(id).classList.add('hidden');
 }
 
+window.abrirCrearUsuario = function () {
+    $('boCrearNombre').value = '';
+    $('boCrearEmail').value = '';
+    $('boCrearPassword').value = '';
+    $('boCrearRol').value = 'CAJERO';
+    $('boModalCrear').classList.remove('hidden');
+};
+
+window.crearUsuario = async function () {
+    const nombre = $('boCrearNombre').value.trim();
+    const email = $('boCrearEmail').value.trim();
+    const password = $('boCrearPassword').value;
+    const rol = $('boCrearRol').value;
+
+    if (!email) return alerta('Escribe el correo');
+    if (password.length < 6) return alerta('La contraseña debe tener al menos 6 caracteres');
+
+    try {
+        const { error } = await supabaseClient.rpc('admin_crear_usuario', {
+            p_email: email,
+            p_password: password,
+            p_nombre: nombre || email.split('@')[0],
+            p_rol: rol
+        });
+
+        if (error) throw error;
+
+        cerrarModal('boModalCrear');
+        alerta('Usuario creado. Ya puede iniciar sesión.', 'ok');
+        await cargarUsuarios();
+    } catch (err) {
+        alerta('No se pudo crear: ' + (err.message || 'error'));
+    }
+};
+
 window.abrirEditar = function (id) {
     const usuario = usuarios.find(u => u.id === id);
     if (!usuario) return;
@@ -187,31 +280,41 @@ window.abrirEditar = function (id) {
     editandoId = id;
     $('boNombre').value = usuario.nombre || '';
     $('boRol').value = usuario.rol || 'CAJERO';
-    $('boActivo').checked = usuario.activo !== false;
+    $('boBloqueado').checked = usuario.bloqueado === true;
     $('boModalUsuario').classList.remove('hidden');
 };
 
 window.guardarUsuario = async function () {
     if (!editandoId) return;
 
+    const usuario = usuarios.find(u => u.id === editandoId);
+    if (!usuario) return;
+
     const nombre = $('boNombre').value.trim();
     const rol = $('boRol').value;
-    const activo = $('boActivo').checked;
+    const bloqueado = $('boBloqueado').checked;
 
     if (!nombre) return alerta('Escribe el nombre');
 
     const soyYo = perfilActual && perfilActual.id === editandoId;
-    if (soyYo && !activo) return alerta('No puedes desactivar tu propio usuario');
+    if (soyYo && bloqueado) return alerta('No puedes bloquearte a ti mismo');
     if (soyYo && rol !== 'SUPER_ADMIN') return alerta('No puedes quitarte el rol de super administrador');
-    if (soyYo && perfilActual.rol !== 'SUPER_ADMIN') return alerta('No puedes cambiar tu propio rol');
 
     try {
         const { error } = await supabaseClient
             .from('perfiles')
-            .update({ nombre, rol, activo })
+            .update({ nombre, rol })
             .eq('id', editandoId);
 
         if (error) throw error;
+
+        if (usuario.bloqueado !== bloqueado) {
+            const bloqueo = await supabaseClient.rpc('admin_bloquear_usuario', {
+                p_user_id: editandoId,
+                p_bloqueado: bloqueado
+            });
+            if (bloqueo.error) throw bloqueo.error;
+        }
 
         if (soyYo) perfilActual.nombre = nombre;
 
@@ -220,6 +323,117 @@ window.guardarUsuario = async function () {
         await cargarUsuarios();
     } catch (err) {
         alerta('No se pudo guardar: ' + (err.message || 'error'));
+    }
+};
+
+window.cambiarBloqueo = async function (id) {
+    const usuario = usuarios.find(u => u.id === id);
+    if (!usuario) return;
+
+    if (perfilActual && perfilActual.id === id) return alerta('No puedes bloquearte a ti mismo');
+
+    const accion = usuario.bloqueado ? 'desbloquear' : 'bloquear';
+    if (!window.confirm(`¿Seguro que quieres ${accion} a ${usuario.nombre || usuario.email}?`)) return;
+
+    try {
+        const { error } = await supabaseClient.rpc('admin_bloquear_usuario', {
+            p_user_id: id,
+            p_bloqueado: !usuario.bloqueado
+        });
+
+        if (error) throw error;
+
+        await cargarUsuarios();
+    } catch (err) {
+        alerta('No se pudo cambiar el bloqueo: ' + (err.message || 'error'));
+    }
+};
+
+let duplicarOrigenId = null;
+
+window.abrirDuplicar = function (id) {
+    const origen = usuarios.find(u => u.id === id);
+    if (!origen) return;
+
+    duplicarOrigenId = id;
+    $('boDuplicarInfo').textContent = `Se copiarán el rol (${(ROLES[origen.rol] || {}).nombre || origen.rol}) y los permisos de ${origen.nombre || origen.email}.`;
+    $('boDuplicarNombre').value = `${origen.nombre || ''} (copia)`;
+    $('boDuplicarEmail').value = '';
+    $('boDuplicarPassword').value = '';
+    $('boModalDuplicar').classList.remove('hidden');
+};
+
+window.duplicarUsuario = async function () {
+    if (!duplicarOrigenId) return;
+
+    const nombre = $('boDuplicarNombre').value.trim();
+    const email = $('boDuplicarEmail').value.trim();
+    const password = $('boDuplicarPassword').value;
+
+    if (!email) return alerta('Escribe el correo');
+    if (password.length < 6) return alerta('La contraseña debe tener al menos 6 caracteres');
+
+    try {
+        const { error } = await supabaseClient.rpc('admin_duplicar_usuario', {
+            p_origen_id: duplicarOrigenId,
+            p_email: email,
+            p_password: password,
+            p_nombre: nombre || email.split('@')[0]
+        });
+
+        if (error) throw error;
+
+        cerrarModal('boModalDuplicar');
+        duplicarOrigenId = null;
+        alerta('Usuario duplicado. Ya puede iniciar sesión.', 'ok');
+        await cargarUsuarios();
+    } catch (err) {
+        alerta('No se pudo duplicar: ' + (err.message || 'error'));
+    }
+};
+
+window.abrirVentas = async function (id) {
+    const usuario = usuarios.find(u => u.id === id);
+    if (!usuario) return;
+
+    $('boVentasTitulo').textContent = 'Ventas de ' + (usuario.nombre || usuario.email);
+    $('boVentasResumen').innerHTML = '<div class="bo-dato"><span>Ventas</span><b>...</b></div>';
+    $('boVentasBody').innerHTML = '<tr><td colspan="4" class="empty">Cargando...</td></tr>';
+    $('boModalVentas').classList.remove('hidden');
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('ventas')
+            .select('id, total, estado, total_devuelto, created_at')
+            .eq('usuario', usuario.nombre)
+            .order('created_at', { ascending: false })
+            .limit(50);
+
+        if (error) throw error;
+
+        const ventas = data || [];
+        const validas = ventas.filter(v => String(v.estado || '').toUpperCase() !== 'ANULADA');
+        const total = validas.reduce((s, v) => s + Number(v.total || 0), 0);
+        const devuelto = ventas.reduce((s, v) => s + Number(v.total_devuelto || 0), 0);
+        const anuladas = ventas.length - validas.length;
+
+        $('boVentasResumen').innerHTML = `
+            <div class="bo-dato"><span>Ventas</span><b>${validas.length}</b></div>
+            <div class="bo-dato"><span>Total vendido</span><b>$${total.toFixed(2)}</b></div>
+            <div class="bo-dato"><span>Devuelto</span><b>$${devuelto.toFixed(2)}</b></div>
+            <div class="bo-dato"><span>Anuladas</span><b>${anuladas}</b></div>
+        `;
+
+        $('boVentasBody').innerHTML = ventas.length
+            ? ventas.map(v => `<tr>
+                    <td>${new Date(v.created_at).toLocaleString()}</td>
+                    <td>#${String(v.id).padStart(6, '0')}</td>
+                    <td class="td-num">$${Number(v.total || 0).toFixed(2)}</td>
+                    <td>${String(v.estado || '').toUpperCase() === 'ANULADA' ? 'Anulada' : 'Válida'}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="4" class="empty">Este usuario no tiene ventas</td></tr>';
+    } catch (err) {
+        $('boVentasBody').innerHTML = '<tr><td colspan="4" class="empty">No se pudieron cargar las ventas</td></tr>';
     }
 };
 

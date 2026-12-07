@@ -104,6 +104,8 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 17. `sql/017_comprobantes.sql` — tipo de comprobante (ticket/boleta/factura) y anulación automática al devolver todo.
 18. `sql/018_usuarios_roles.sql` — login con Supabase Auth, perfiles/roles y cierre de permisos a usuarios autenticados.
 19. `sql/019_super_admin.sql` — super administrador, permisos por módulo y backoffice de usuarios.
+20. `sql/020_crear_usuarios.sql` — roles ampliados (gerente/invitado) y creación de usuarios desde el backoffice.
+21. `sql/021_auditoria_bloqueo.sql` — último acceso, bloqueo real, historial de cambios y duplicar usuarios.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

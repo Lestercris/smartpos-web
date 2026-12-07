@@ -1266,3 +1266,12 @@ main { padding: 24px; max-width: 1600px; margin: 0 auto; }
     cursor: pointer;
 }
 .btn-salir:hover { background: #ef4444; }
+/* ================= INVITADO: SOLO LECTURA ================= */
+body.solo-lectura .btn-cobrar,
+body.solo-lectura #btnCaja,
+body.solo-lectura .pos-scan,
+body.solo-lectura .tab-content .btn,
+body.solo-lectura .tab-content .btn-icon,
+body.solo-lectura .admin-actions .btn:not(.btn-danger) {
+    display: none !important;
+}

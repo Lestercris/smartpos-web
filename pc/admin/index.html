@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261207m">
+    <link rel="stylesheet" href="../css/styles.css?v=20261207o">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -35,9 +35,33 @@
             font-size: 11px;
             font-weight: 700;
         }
+        .bo-ventas-resumen {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin: 14px 0 18px;
+        }
+        .bo-ventas-resumen .bo-dato {
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 12px;
+        }
+        .bo-ventas-resumen .bo-dato span {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 4px;
+        }
+        .bo-ventas-resumen .bo-dato b { font-size: 1.1rem; color: #0f172a; }
         .bo-rol-super { background: #fef3c7; color: #92400e; }
         .bo-rol-admin { background: #e0e7ff; color: #3730a3; }
+        .bo-rol-gerente { background: #dcfce7; color: #166534; }
         .bo-rol-cajero { background: #e2e8f0; color: #334155; }
+        .bo-rol-invitado { background: #f1f5f9; color: #64748b; }
         .bo-denied {
             max-width: 520px;
             margin: 80px auto;
@@ -101,6 +125,7 @@
                     <div class="admin-header">
                         <h2>Usuarios y permisos</h2>
                         <div class="admin-actions">
+                            <button class="btn btn-primary" onclick="abrirCrearUsuario()">➕ Crear usuario</button>
                             <button class="btn btn-secondary" onclick="cargarUsuarios()">↻ Actualizar</button>
                         </div>
                     </div>
@@ -118,18 +143,130 @@
                                     <th>Correo</th>
                                     <th>Rol</th>
                                     <th>Módulos</th>
+                                    <th>Último acceso</th>
                                     <th>Estado</th>
                                     <th>Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="boUsuarios">
-                                <tr><td colspan="6" class="empty">Cargando...</td></tr>
+                                <tr><td colspan="7" class="empty">Cargando...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-card" style="margin-top: 20px;">
+                    <div class="admin-header">
+                        <h2>Historial de cambios</h2>
+                        <div class="admin-actions">
+                            <button class="btn btn-secondary" onclick="cargarAuditoria()">↻ Actualizar</button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Quién</th>
+                                    <th>Acción</th>
+                                    <th>Usuario</th>
+                                    <th>Detalle</th>
+                                </tr>
+                            </thead>
+                            <tbody id="boAuditoria">
+                                <tr><td colspan="5" class="empty">Cargando...</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
         </main>
+    </div>
+
+    <!-- MODAL CREAR USUARIO -->
+    <div class="modal-overlay hidden" id="boModalCrear">
+        <div class="modal-box" style="max-width: 480px;">
+            <h2>Crear usuario</h2>
+
+            <div class="form-field mb-20">
+                <label>Nombre</label>
+                <input type="text" id="boCrearNombre" placeholder="Ej: María">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Correo</label>
+                <input type="email" id="boCrearEmail" autocomplete="off" placeholder="correo@ejemplo.com">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Contraseña</label>
+                <input type="password" id="boCrearPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Rol</label>
+                <select id="boCrearRol">
+                    <option value="CAJERO">Cajero</option>
+                    <option value="GERENTE">Gerente</option>
+                    <option value="ADMIN">Administrador</option>
+                    <option value="INVITADO">Invitado (solo lectura)</option>
+                    <option value="SUPER_ADMIN">Super administrador</option>
+                </select>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalCrear')">Cancelar</button>
+                <button class="btn btn-primary" onclick="crearUsuario()">Crear usuario</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DUPLICAR USUARIO -->
+    <div class="modal-overlay hidden" id="boModalDuplicar">
+        <div class="modal-box" style="max-width: 480px;">
+            <h2>Duplicar usuario</h2>
+            <p id="boDuplicarInfo" class="bo-ayuda"></p>
+
+            <div class="form-field mb-20">
+                <label>Nombre</label>
+                <input type="text" id="boDuplicarNombre">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Correo</label>
+                <input type="email" id="boDuplicarEmail" autocomplete="off">
+            </div>
+
+            <div class="form-field mb-20">
+                <label>Contraseña</label>
+                <input type="password" id="boDuplicarPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalDuplicar')">Cancelar</button>
+                <button class="btn btn-primary" onclick="duplicarUsuario()">Duplicar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL VENTAS DEL USUARIO -->
+    <div class="modal-overlay hidden" id="boModalVentas">
+        <div class="modal-box" style="max-width: 780px;">
+            <h2 id="boVentasTitulo">Ventas del usuario</h2>
+            <div class="bo-ventas-resumen" id="boVentasResumen"></div>
+
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Fecha</th><th>Ticket</th><th>Total</th><th>Estado</th></tr></thead>
+                    <tbody id="boVentasBody"></tbody>
+                </table>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalVentas')">Cerrar</button>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL EDITAR USUARIO -->
@@ -146,14 +283,16 @@
                 <label>Rol</label>
                 <select id="boRol">
                     <option value="CAJERO">Cajero</option>
+                    <option value="GERENTE">Gerente</option>
                     <option value="ADMIN">Administrador</option>
                     <option value="SUPER_ADMIN">Super administrador</option>
+                    <option value="INVITADO">Invitado (solo lectura)</option>
                 </select>
             </div>
 
             <div class="form-field prod-check mb-20">
-                <input type="checkbox" id="boActivo">
-                <label for="boActivo">Usuario activo</label>
+                <input type="checkbox" id="boBloqueado">
+                <label for="boBloqueado">Usuario bloqueado</label>
             </div>
 
             <div class="modal-actions">
@@ -207,7 +346,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261207m"></script>
-    <script src="admin.js?v=20261207m"></script>
+    <script src="../js/db.js?v=20261207o"></script>
+    <script src="admin.js?v=20261207o"></script>
 </body>
 </html>

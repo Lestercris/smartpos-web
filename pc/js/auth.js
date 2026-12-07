@@ -94,6 +94,9 @@
         document.querySelectorAll('[data-super-admin]').forEach((el) => {
             el.style.display = esSuper ? '' : 'none';
         });
+
+        const soloLectura = rol === 'INVITADO' || permisos.solo_lectura === true;
+        document.body.classList.toggle('solo-lectura', soloLectura);
     }
 
     function pintarUsuario() {
@@ -122,7 +125,8 @@
                 id: userId,
                 nombre: perfil.nombre || (email || '').split('@')[0] || 'Vendedor',
                 rol: perfil.rol || 'ADMIN',
-                permisos: perfil.permisos || {}
+                permisos: perfil.permisos || {},
+                bloqueado: perfil.bloqueado === true
             }
             : {
                 id: userId,
@@ -131,9 +135,19 @@
                 permisos: {}
             };
 
+        if (perfil && perfil.bloqueado === true) {
+            try { await supabaseClient.auth.signOut(); } catch (err) { /* sin conexión */ }
+            localStorage.removeItem('smartpos_perfil');
+            window.usuarioActual = null;
+            mostrarLogin('Tu usuario está bloqueado. Habla con el administrador.');
+            return null;
+        }
+
         try {
             localStorage.setItem('smartpos_perfil', JSON.stringify(window.usuarioActual));
         } catch (err) { /* sin espacio */ }
+
+        try { supabaseClient.rpc('registrar_mi_acceso'); } catch (err) { /* opcional */ }
 
         pintarUsuario();
         return window.usuarioActual;
@@ -144,7 +158,8 @@
             const { data } = await supabaseClient.auth.getSession();
 
             if (data && data.session) {
-                await cargarPerfil(data.session.user.id, data.session.user.email);
+                const perfil = await cargarPerfil(data.session.user.id, data.session.user.email);
+                if (!perfil) return;
                 ocultarLogin();
                 resolverAuth();
                 return;
@@ -160,6 +175,12 @@
             if (guardado) {
                 try {
                     window.usuarioActual = JSON.parse(guardado);
+
+                    if (window.usuarioActual.bloqueado === true) {
+                        mostrarLogin('Tu usuario está bloqueado. Habla con el administrador.');
+                        return;
+                    }
+
                     pintarUsuario();
                     ocultarLogin();
                     resolverAuth();
@@ -187,7 +208,9 @@
             const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
             if (error) throw error;
 
-            await cargarPerfil(data.user.id, data.user.email);
+            const perfil = await cargarPerfil(data.user.id, data.user.email);
+            if (!perfil) return;
+
             ocultarLogin();
             resolverAuth();
         } catch (err) {
