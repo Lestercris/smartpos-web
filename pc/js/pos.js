@@ -726,6 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (tabId === 'tab-ajustes') cargarAjustes(); 
         if (tabId === 'tab-ventas' && typeof window.cargarVentas === 'function') window.cargarVentas();
         if (tabId === 'tab-promos') cargarPromos();
+        if (tabId === 'tab-compras') cargarCompras();
     };
 
     window.abrirAdmin = function() { document.getElementById('pos-view').classList.add('hidden'); document.getElementById('admin-view').classList.remove('hidden'); cargarProductosAdmin(); };
@@ -1676,6 +1677,154 @@ document.addEventListener('DOMContentLoaded', () => {
 
         return { ok: true };
     }
+    // ==================== COMPRAS (ENTRADA DE MERCANCÍA) ====================
+    let lineasCompra = [];
+
+    async function cargarCompras() {
+        const selProducto = document.getElementById('compraProducto');
+        if (selProducto) {
+            const elegido = selProducto.value;
+            selProducto.innerHTML = '<option value="">Seleccione...</option>' +
+                todosLosProductos.map(p => `<option value="${p.id}">${escaparTexto(p.nombre)}</option>`).join('');
+            selProducto.value = elegido;
+        }
+
+        const selProveedor = document.getElementById('compraProveedor');
+        if (selProveedor) {
+            const elegido = selProveedor.value;
+            selProveedor.innerHTML = '<option value="">Sin proveedor</option>' +
+                listaProveedores.map(p => `<option value="${p.id}">${escaparTexto(p.nombre)}</option>`).join('');
+            selProveedor.value = elegido;
+        }
+
+        const tbody = document.getElementById('comprasTableBody');
+        if (!tbody) return;
+
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">Cargando...</td></tr>';
+
+        try {
+            const { data, error } = await supabaseClient
+                .from('compras')
+                .select('*, proveedores(nombre)')
+                .order('created_at', { ascending: false })
+                .limit(30);
+
+            if (error) throw error;
+
+            tbody.innerHTML = (data || []).length
+                ? data.map(compra => `<tr>
+                        <td>${new Date(compra.created_at).toLocaleString()}</td>
+                        <td>${compra.proveedores ? escaparTexto(compra.proveedores.nombre) : '-'}</td>
+                        <td>${escaparTexto(compra.numero_factura || '-')}</td>
+                        <td>${escaparTexto(compra.notas || '-')}</td>
+                        <td class="td-num">$${Number(compra.total || 0).toFixed(2)}</td>
+                    </tr>`).join('')
+                : '<tr><td colspan="5" class="empty">No hay compras</td></tr>';
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty">No se pudieron cargar las compras</td></tr>';
+        }
+    }
+
+    function renderLineasCompra() {
+        const tbody = document.getElementById('compraLineasBody');
+        if (!tbody) return;
+
+        const total = lineasCompra.reduce((suma, linea) => suma + linea.cantidad * linea.costo, 0);
+        const totalEl = document.getElementById('compraTotal');
+        if (totalEl) totalEl.textContent = '$' + total.toFixed(2);
+
+        tbody.innerHTML = lineasCompra.length
+            ? lineasCompra.map((linea, indice) => `<tr>
+                    <td>${escaparTexto(linea.nombre)}</td>
+                    <td class="td-num">${linea.cantidad}</td>
+                    <td class="td-num">$${linea.costo.toFixed(2)}</td>
+                    <td class="td-num">$${(linea.cantidad * linea.costo).toFixed(2)}</td>
+                    <td><button class="btn-icon btn-danger" onclick="quitarLineaCompra(${indice})">🗑️</button></td>
+                </tr>`).join('')
+            : '<tr><td colspan="5" class="empty">Añade productos a la compra</td></tr>';
+    }
+
+    window.agregarLineaCompra = function () {
+        const select = document.getElementById('compraProducto');
+        const producto = todosLosProductos.find(p => Number(p.id) === Number(select.value));
+
+        if (!producto) return mostrarNotificacion('Elige un producto', 'error');
+
+        const cantidad = parseInt(document.getElementById('compraCantidad').value);
+        if (isNaN(cantidad) || cantidad < 1) return mostrarNotificacion('Escribe una cantidad válida', 'error');
+
+        const costo = parseFloat(document.getElementById('compraCosto').value);
+        const costoFinal = isNaN(costo) ? Number(producto.precio_compra || 0) : costo;
+
+        const existente = lineasCompra.find(linea => linea.id === producto.id);
+        if (existente) {
+            existente.cantidad += cantidad;
+            existente.costo = costoFinal;
+        } else {
+            lineasCompra.push({ id: producto.id, nombre: producto.nombre, cantidad, costo: costoFinal });
+        }
+
+        document.getElementById('compraCantidad').value = '';
+        document.getElementById('compraCosto').value = '';
+        document.getElementById('compraProducto').value = '';
+
+        renderLineasCompra();
+    };
+
+    window.quitarLineaCompra = function (indice) {
+        lineasCompra.splice(indice, 1);
+        renderLineasCompra();
+    };
+
+    window.guardarCompra = async function () {
+        if (!lineasCompra.length) return mostrarNotificacion('Añade al menos un producto', 'error');
+
+        const proveedor = document.getElementById('compraProveedor').value || null;
+        const factura = document.getElementById('compraFactura').value.trim();
+        const notas = document.getElementById('compraNotas').value.trim();
+
+        try {
+            mostrarNotificacion('Guardando compra...', 'success');
+
+            const { data, error } = await supabaseClient.rpc('registrar_compra', {
+                p_proveedor_id: proveedor,
+                p_numero_factura: factura || null,
+                p_notas: notas || null,
+                p_usuario: 'Vendedor Demo',
+                p_items: lineasCompra.map(linea => ({ id: linea.id, cantidad: linea.cantidad, costo: linea.costo }))
+            });
+
+            if (error) throw error;
+
+            mostrarNotificacion(`Compra #${data} registrada. Stock actualizado.`, 'success');
+
+            lineasCompra = [];
+            renderLineasCompra();
+
+            ['compraFactura', 'compraNotas', 'compraCantidad', 'compraCosto'].forEach(id => {
+                const campo = document.getElementById(id);
+                if (campo) campo.value = '';
+            });
+            const selProveedor = document.getElementById('compraProveedor');
+            if (selProveedor) selProveedor.value = '';
+
+            cargarCompras();
+            cargarProductosAdmin();
+            cargarCatalogoOffline();
+        } catch (err) {
+            mostrarNotificacion('No se pudo guardar. ' + mensajeError(err), 'error');
+        }
+    };
+
+    const selCompraProducto = document.getElementById('compraProducto');
+    if (selCompraProducto) {
+        selCompraProducto.addEventListener('change', () => {
+            const producto = todosLosProductos.find(p => Number(p.id) === Number(selCompraProducto.value));
+            const costo = document.getElementById('compraCosto');
+            if (producto && costo) costo.value = Number(producto.precio_compra || 0);
+        });
+    }
+
     // ==================== CLIENTES EN LA VENTA ====================
     function llenarSelectClientesVenta() {
         const select = document.getElementById('cobroCliente');

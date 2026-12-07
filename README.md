@@ -48,6 +48,7 @@ movil/
 | Comprobantes | Búsqueda por escáner o folio, devoluciones parciales y anulación completa |
 | Ventas | Reportes por período, KPIs, detalle, reimpresión de ticket y exportación a Excel |
 | Promociones | Rebajas por producto o para todos, con fechas: descuento % o lleva N paga M (2x1, 3x2); el POS aplica la mejor vigente |
+| Compras | Compras a proveedores con varias líneas: da entrada al stock y actualiza el precio de compra |
 | Clientes / Proveedores | Altas y bajas con tipo y número de documento |
 | Ajustes | Categorías, subcategorías, ubicaciones, unidades de medida, tipos de documento, IVA y datos del negocio |
 | Escáner móvil | Envía el código al PC en tiempo real; los folios `T-xxxxxx` abren el comprobante |
@@ -90,6 +91,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 13. `sql/013_promos_nxm.sql` — tipo de promoción y campos `lleva`/`paga` para 2x1, 3x2, etc.
 14. `sql/014_descuento_venta.sql` — descuento manual por venta (`descuento`).
 15. `sql/015_devoluciones_perecederos.sql` — productos que no aceptan devolución y corrección del total de la venta al devolver (`total_devuelto`).
+16. `sql/016_compras.sql` — tablas de compras y función que da entrada al stock.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

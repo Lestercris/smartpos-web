@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207a">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207a">
+    <link rel="stylesheet" href="css/styles.css?v=20261207b">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207b">
 </head>
 <body>
     <header class="app-header">
@@ -64,6 +64,7 @@
                     <button class="tab-btn" data-tab="tab-comprobantes" onclick="cambiarTab('tab-comprobantes')">Tickets</button>
                     <button class="tab-btn" data-tab="tab-ventas" onclick="cambiarTab('tab-ventas')">Ventas</button>
                     <button class="tab-btn" data-tab="tab-promos" onclick="cambiarTab('tab-promos')">Promos</button>
+                    <button class="tab-btn" data-tab="tab-compras" onclick="cambiarTab('tab-compras')">Compras</button>
                     <button class="tab-btn" data-tab="tab-clientes" onclick="cambiarTab('tab-clientes')">Clientes</button>
                     <button class="tab-btn" data-tab="tab-proveedores" onclick="cambiarTab('tab-proveedores')">Proveedores</button>
                     <button class="tab-btn" data-tab="tab-ajustes" onclick="cambiarTab('tab-ajustes')">Ajustes</button>
@@ -238,6 +239,45 @@
                             <tbody id="promoTableBody">
                                 <tr><td colspan="7" class="empty">No hay promociones</td></tr>
                             </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ================= PESTAÑA: COMPRAS ================= -->
+                <div id="tab-compras" class="tab-content">
+                    <div class="card-inner mb-20">
+                        <h3>Nueva compra</h3>
+
+                        <div class="form-grid">
+                            <div class="form-field"><label>Proveedor</label><select id="compraProveedor"><option value="">Sin proveedor</option></select></div>
+                            <div class="form-field"><label>Nº factura (opcional)</label><input type="text" id="compraFactura" placeholder="Ej: F-2026-001"></div>
+                            <div class="form-field"><label>Notas (opcional)</label><input type="text" id="compraNotas" placeholder="Ej: reposición semanal"></div>
+                        </div>
+
+                        <div class="form-grid">
+                            <div class="form-field"><label>Producto</label><select id="compraProducto"><option value="">Seleccione...</option></select></div>
+                            <div class="form-field"><label>Cantidad</label><input type="number" id="compraCantidad" min="1" step="1" placeholder="0"></div>
+                            <div class="form-field"><label>Costo unitario</label><input type="number" id="compraCosto" min="0" step="0.01" placeholder="0.00"></div>
+                            <div class="form-field btn-field"><button class="btn btn-secondary" onclick="agregarLineaCompra()">＋ Añadir línea</button></div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table" style="min-width: auto;">
+                                <thead><tr><th>Producto</th><th>Cantidad</th><th>Costo</th><th>Subtotal</th><th></th></tr></thead>
+                                <tbody id="compraLineasBody"><tr><td colspan="5" class="empty">Añade productos a la compra</td></tr></tbody>
+                            </table>
+                        </div>
+
+                        <div class="compra-total">
+                            <span>Total compra: <b id="compraTotal">$0.00</b></span>
+                            <button class="btn btn-success" onclick="guardarCompra()">Guardar compra</button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table" style="min-width: 620px;">
+                            <thead><tr><th>Fecha</th><th>Proveedor</th><th>Factura</th><th>Notas</th><th>Total</th></tr></thead>
+                            <tbody id="comprasTableBody"><tr><td colspan="5" class="empty">No hay compras</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -592,11 +632,11 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207a"></script>
-    <script src="js/offline.js?v=20261207a"></script>
-    <script src="js/pos.js?v=20261207a"></script>
-    <script src="js/realtime.js?v=20261207a"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207a"></script>
-    <script src="js/ventas.js?v=20261207a"></script>
+    <script src="js/db.js?v=20261207b"></script>
+    <script src="js/offline.js?v=20261207b"></script>
+    <script src="js/pos.js?v=20261207b"></script>
+    <script src="js/realtime.js?v=20261207b"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207b"></script>
+    <script src="js/ventas.js?v=20261207b"></script>
 </body>
 </html>
