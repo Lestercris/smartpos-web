@@ -307,7 +307,7 @@ async function cargarDashboard() {
             : '<tr><td colspan="4" class="empty">Sin ventas</td></tr>';
 
         $('boUltimasCompras').innerHTML = (ultimasCompras.data || []).length
-            ? ultimasCompras.data.map(c => `<tr>
+            ? ultimasCompras.data.map(c => `<tr class="bo-fila-click" onclick="abrirCompra(${c.id})">
                     <td>${new Date(c.created_at).toLocaleDateString()}</td>
                     <td>${c.proveedores ? escapar(c.proveedores.nombre) : '-'}</td>
                     <td>$${Number(c.total || 0).toFixed(2)}</td>
@@ -532,6 +532,64 @@ window.abrirVenta = async function (id) {
         `;
     } catch (err) {
         $('boVentaInfo').textContent = 'No se pudo cargar la venta';
+    }
+};
+
+window.abrirCompra = async function (id) {
+    $('boCompraTitulo').textContent = 'Compra #' + String(id).padStart(6, '0');
+    $('boCompraInfo').textContent = 'Cargando...';
+    $('boCompraBody').innerHTML = '';
+    $('boCompraTotales').innerHTML = '';
+    $('boModalCompra').classList.remove('hidden');
+
+    try {
+        const { data: compra, error } = await supabaseClient
+            .from('compras')
+            .select(`
+                *,
+                proveedores (nombre),
+                compra_detalles ( *, productos (nombre) )
+            `)
+            .eq('id', id)
+            .single();
+
+        if (error || !compra) throw new Error('Compra no encontrada');
+
+        const filas = (compra.compra_detalles || []).map(d => {
+            const cantidad = Number(d.cantidad || 0);
+            const costo = Number(d.costo_unitario || 0);
+            return {
+                nombre: d.productos ? d.productos.nombre : 'Producto',
+                cantidad,
+                costo,
+                subtotal: cantidad * costo
+            };
+        });
+
+        $('boCompraBody').innerHTML = filas.length
+            ? filas.map(f => `<tr>
+                    <td>${escapar(f.nombre)}</td>
+                    <td>${f.cantidad}</td>
+                    <td>$${f.costo.toFixed(2)}</td>
+                    <td>$${f.subtotal.toFixed(2)}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="4" class="empty">Sin líneas</td></tr>';
+
+        const total = filas.reduce((s, f) => s + f.subtotal, 0);
+
+        $('boCompraInfo').innerHTML = `
+            <b>Fecha:</b> ${new Date(compra.created_at).toLocaleString()}<br>
+            <b>Proveedor:</b> ${escapar(compra.proveedores ? compra.proveedores.nombre : '-')}<br>
+            <b>Factura:</b> ${escapar(compra.numero_factura || '-')}<br>
+            <b>Notas:</b> ${escapar(compra.notas || '-')}
+        `;
+
+        $('boCompraTotales').innerHTML = `
+            <div><span>Artículos</span><span>${filas.reduce((s, f) => s + f.cantidad, 0)}</span></div>
+            <div class="bo-total"><span>TOTAL</span><span>$${total.toFixed(2)}</span></div>
+        `;
+    } catch (err) {
+        $('boCompraInfo').textContent = 'No se pudo cargar la compra';
     }
 };
 

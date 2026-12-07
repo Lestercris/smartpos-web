@@ -6,7 +6,7 @@
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208c">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208d">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -383,6 +383,27 @@
         </div>
     </div>
 
+    <!-- MODAL DETALLE DE COMPRA -->
+    <div class="modal-overlay hidden" id="boModalCompra">
+        <div class="modal-box" style="max-width: 720px;">
+            <h2 id="boCompraTitulo">Compra</h2>
+            <div id="boCompraInfo" class="bo-ayuda"></div>
+
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Producto</th><th>Cantidad</th><th>Costo</th><th>Subtotal</th></tr></thead>
+                    <tbody id="boCompraBody"></tbody>
+                </table>
+            </div>
+
+            <div id="boCompraTotales" class="bo-venta-totales"></div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarModal('boModalCompra')">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL CREAR USUARIO -->
     <div class="modal-overlay hidden" id="boModalCrear">
         <div class="modal-box" style="max-width: 480px;">
@@ -545,7 +566,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208c"></script>
-    <script src="admin.js?v=20261208c"></script>
+    <script src="../js/db.js?v=20261208d"></script>
+    <script src="admin.js?v=20261208d"></script>
 </body>
 </html>
