@@ -34,6 +34,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
         cargarSolicitudes();
         iniciarSolicitudesRealtime();
+        cargarAvisoStock();
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('tab') === 'compras' && window.usuarioActual) {
+            const rol = window.usuarioActual.rol;
+            const permisos = window.usuarioActual.permisos || {};
+            const puedeCompras = ['SUPER_ADMIN', 'ADMIN'].includes(rol) || permisos.compras === true;
+
+            if (puedeCompras) {
+                setTimeout(() => {
+                    if (typeof window.abrirAdmin === 'function') {
+                        window.abrirAdmin();
+                        window.cambiarTab('tab-compras');
+                    }
+                }, 300);
+            }
+
+            history.replaceState(null, '', window.location.pathname);
+        }
     }
 
     // Los datos se cargan cuando hay sesión iniciada (o modo sin conexión con usuario recordado)
@@ -1221,6 +1240,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if (precios.error) console.warn('No se pudieron actualizar los precios de las líneas:', precios.error.message);
 
+            cargarAvisoStock();
+
             carrito = [];
             renderCarrito();
             window.cerrarModalCobro();
@@ -1359,6 +1380,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ubicacion_id = document.getElementById('newUbicacion').value || null;
         const aplica_iva = document.getElementById('newAplicaIva').checked;
         const permite_devolucion = document.getElementById('newPermiteDevolucion').checked;
+        const fecha_vencimiento = document.getElementById('newVencimiento').value || null;
         
         if (!codigo || !nombre || isNaN(pVenta) || isNaN(stock)) return mostrarNotificacion('Completa los campos obligatorios', 'error');
         
@@ -1379,7 +1401,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 codigo, nombre, precio: pVenta, precio_compra: pCompra,
                 stock, stock_minimo: stockMin, proveedor_id, categoria_id,
                 subcategoria_id, unidad_medida_id, ubicacion_id, imagen_url,
-                aplica_iva
+                aplica_iva, fecha_vencimiento
             };
 
             let { error } = await supabaseClient.from('productos').insert([{ ...datosProducto, permite_devolucion }]);
@@ -1521,6 +1543,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('prodStockMin').value = prod.stock_minimo != null ? prod.stock_minimo : 0;
         document.getElementById('prodAplicaIva').checked = !!prod.aplica_iva;
         document.getElementById('prodPermiteDevolucion').checked = prod.permite_devolucion !== false;
+        document.getElementById('prodVencimiento').value = prod.fecha_vencimiento || '';
 
         llenarSelect('prodCategoria', listaCategorias, prod.categoria_id, c => c.nombre);
         llenarSelect('prodProveedor', listaProveedores, prod.proveedor_id, p => p.nombre);
@@ -1612,6 +1635,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ubicacion_id: document.getElementById('prodUbicacion').value || null,
                 aplica_iva: document.getElementById('prodAplicaIva').checked,
                 permite_devolucion: document.getElementById('prodPermiteDevolucion').checked,
+                fecha_vencimiento: document.getElementById('prodVencimiento').value || null,
                 imagen_url: imagenUrl
             };
 
@@ -2520,6 +2544,84 @@ document.addEventListener('DOMContentLoaded', () => {
             .subscribe();
     }
 
+    // ==================== AVISOS DE INVENTARIO ====================
+    async function cargarAvisoStock() {
+        try {
+            const { data, error } = await supabaseClient
+                .from('productos')
+                .select('id,nombre,stock,stock_minimo,fecha_vencimiento')
+                .eq('activo', true);
+
+            if (error) throw error;
+
+            const productos = data || [];
+            window.productosAviso = productos;
+
+            const hoy = new Date();
+            hoy.setHours(0, 0, 0, 0);
+            const limite = new Date(hoy);
+            limite.setDate(limite.getDate() + 30);
+
+            const bajos = productos.filter(p => Number(p.stock || 0) <= Number(p.stock_minimo || 0));
+            const porVencer = productos.filter(p => {
+                if (!p.fecha_vencimiento) return false;
+                return new Date(p.fecha_vencimiento + 'T00:00:00') <= limite;
+            });
+
+            const aviso = document.getElementById('stockAviso');
+            const texto = document.getElementById('stockAvisoTexto');
+            if (!aviso || !texto) return;
+
+            if (!bajos.length && !porVencer.length) {
+                aviso.classList.add('hidden');
+                return;
+            }
+
+            const partes = [];
+            if (bajos.length) partes.push(`${bajos.length} con stock bajo`);
+            if (porVencer.length) partes.push(`${porVencer.length} por vencer`);
+
+            texto.textContent = partes.join(' · ');
+            aviso.classList.remove('hidden');
+        } catch (err) {
+            /* sin conexión: no se muestra el aviso */
+        }
+    }
+
+    window.abrirAvisoStock = function () {
+        const productos = window.productosAviso || [];
+        const hoy = new Date();
+        hoy.setHours(0, 0, 0, 0);
+        const limite = new Date(hoy);
+        limite.setDate(limite.getDate() + 30);
+
+        const bajos = productos.filter(p => Number(p.stock || 0) <= Number(p.stock_minimo || 0));
+        const porVencer = productos.filter(p => {
+            if (!p.fecha_vencimiento) return false;
+            return new Date(p.fecha_vencimiento + 'T00:00:00') <= limite;
+        });
+
+        document.getElementById('avisoStockLista').innerHTML = bajos.length
+            ? bajos.map(p => `<div class="aviso-item"><span>${escaparTexto(p.nombre)}</span><b>${p.stock} / mín ${p.stock_minimo || 0}</b></div>`).join('')
+            : '<p class="empty">Sin productos con stock bajo</p>';
+
+        document.getElementById('avisoVenceLista').innerHTML = porVencer.length
+            ? porVencer.map(p => {
+                const fecha = new Date(p.fecha_vencimiento + 'T00:00:00');
+                const dias = Math.ceil((fecha - hoy) / 86400000);
+                const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} d` : (dias === 0 ? 'vence hoy' : `en ${dias} d`);
+
+                return `<div class="aviso-item ${dias < 0 ? 'vencido' : ''}"><span>${escaparTexto(p.nombre)}</span><b>${p.fecha_vencimiento} · ${texto}</b></div>`;
+            }).join('')
+            : '<p class="empty">Sin vencimientos próximos</p>';
+
+        document.getElementById('modalAvisoStock').classList.remove('hidden');
+    };
+
+    window.cerrarAvisoStock = function () {
+        document.getElementById('modalAvisoStock').classList.add('hidden');
+    };
+
     // ==================== CLIENTES EN LA VENTA ====================
     function llenarSelectClientesVenta() {
         const select = document.getElementById('cobroCliente');
@@ -3217,6 +3319,7 @@ document.addEventListener('DOMContentLoaded', () => {
             await buscarComprobante(); // Recargar la vista
             cargarProductosAdmin(); // Recargar stock en admin
             cargarCatalogoOffline(); // Actualizar copia offline
+            cargarAvisoStock();
 
             // Si se devolvió todo, la venta queda anulada automáticamente
             const detallesFinales = comprobanteActual ? (comprobanteActual.detalles || []) : [];

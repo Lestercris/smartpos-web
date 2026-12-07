@@ -6,7 +6,7 @@
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208d">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208e">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -241,6 +241,7 @@
                     <div class="bo-kpi"><span>Dinero hoy</span><b id="dashDinero">$0.00</b></div>
                     <div class="bo-kpi"><span>Devuelto hoy</span><b id="dashDevuelto">$0.00</b></div>
                     <div class="bo-kpi"><span>Stock bajo</span><b id="dashStockBajo">0</b></div>
+                    <div class="bo-kpi"><span>Por vencer</span><b id="dashPorVencer">0</b></div>
                     <div class="bo-kpi"><span>Compras del mes</span><b id="dashCompras">$0.00</b></div>
                     <div class="bo-kpi"><span>Empleados activos</span><b id="dashEmpleados">0</b></div>
                 </div>
@@ -271,10 +272,15 @@
                     <div class="admin-card">
                         <div class="admin-header">
                             <h2>Stock bajo</h2>
-                            <div class="admin-actions"><a class="btn btn-secondary btn-sm" href="../index.html">Reponer</a></div>
+                            <div class="admin-actions"><a class="btn btn-secondary btn-sm" href="../index.html?tab=compras">Reponer</a></div>
                         </div>
                         <div id="boStockBajo" class="bo-lista"><p class="empty">Cargando...</p></div>
                     </div>
+                </div>
+
+                <div class="admin-card" style="margin-bottom: 16px;">
+                    <div class="admin-header"><h2>Próximos a vencer (30 días)</h2></div>
+                    <div id="boPorVencer" class="bo-lista"><p class="empty">Cargando...</p></div>
                 </div>
 
                 <div class="bo-grid-2">
@@ -566,7 +572,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208d"></script>
-    <script src="admin.js?v=20261208d"></script>
+    <script src="../js/db.js?v=20261208e"></script>
+    <script src="admin.js?v=20261208e"></script>
 </body>
 </html>

@@ -245,7 +245,7 @@ async function cargarDashboard() {
             supabaseClient.from('compras').select('total,created_at').gte('created_at', inicioDelMes()),
             supabaseClient.from('ventas').select('id,total,estado,usuario,created_at').order('created_at', { ascending: false }).limit(8),
             supabaseClient.from('compras').select('id,total,created_at,proveedores(nombre)').order('created_at', { ascending: false }).limit(5),
-            supabaseClient.from('productos').select('id,nombre,stock,stock_minimo').eq('activo', true),
+            supabaseClient.from('productos').select('id,nombre,stock,stock_minimo,fecha_vencimiento').eq('activo', true),
             supabaseClient.from('perfiles').select('id,activo,bloqueado'),
             supabaseClient.from('ventas').select('created_at,total,estado').gte('created_at', inicioHace7Dias())
         ]);
@@ -261,6 +261,17 @@ async function cargarDashboard() {
 
         const stocks = (productos.data || []).filter(p => Number(p.stock || 0) <= Number(p.stock_minimo || 0));
         set('dashStockBajo', String(stocks.length));
+
+        const hoy = new Date();
+        hoy.setHours(0, 0, 0, 0);
+        const limite = new Date(hoy);
+        limite.setDate(limite.getDate() + 30);
+
+        const porVencer = (productos.data || []).filter(p => {
+            if (!p.fecha_vencimiento) return false;
+            return new Date(p.fecha_vencimiento + 'T00:00:00') <= limite;
+        });
+        set('dashPorVencer', String(porVencer.length));
 
         set('dashCompras', '$' + (comprasMes.data || []).reduce((s, c) => s + Number(c.total || 0), 0).toFixed(2));
         set('dashEmpleados', String((perfiles.data || []).filter(p => p.activo !== false && p.bloqueado !== true).length));
@@ -296,6 +307,22 @@ async function cargarDashboard() {
                     <span>${escapar(p.nombre)}</span><b>${p.stock} / mín ${p.stock_minimo || 0}</b>
                 </div>`).join('')
             : '<p class="empty">Todo el stock está bien</p>';
+
+        $('boPorVencer').innerHTML = porVencer.length
+            ? porVencer
+                .sort((a, b) => String(a.fecha_vencimiento).localeCompare(String(b.fecha_vencimiento)))
+                .slice(0, 12)
+                .map(p => {
+                    const fecha = new Date(p.fecha_vencimiento + 'T00:00:00');
+                    const dias = Math.ceil((fecha - hoy) / 86400000);
+                    const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} d` : (dias === 0 ? 'vence hoy' : `en ${dias} d`);
+                    const color = dias < 0 ? 'color:#dc2626;' : '';
+
+                    return `<div class="bo-lista-item">
+                        <span>${escapar(p.nombre)}</span><b style="${color}">${p.fecha_vencimiento} · ${texto}</b>
+                    </div>`;
+                }).join('')
+            : '<p class="empty">Sin vencimientos próximos</p>';
 
         $('boUltimasVentas').innerHTML = (ultimasVentas.data || []).length
             ? ultimasVentas.data.map(v => `<tr class="bo-fila-click" onclick="abrirVenta(${v.id})">

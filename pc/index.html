@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261208d">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208d">
+    <link rel="stylesheet" href="css/styles.css?v=20261208e">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208e">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -64,6 +64,8 @@
                     <input type="text" id="posCode" placeholder="Escanea o escribe el código..." autofocus>
                     <button class="btn btn-primary" onclick="agregarProducto()">+ Agregar</button>
                 </div>
+
+                <div id="stockAviso" class="stock-aviso hidden" onclick="abrirAvisoStock()">⚠️ <span id="stockAvisoTexto"></span></div>
 
                 <div class="cart-lines">
                     <div class="cart-empty" id="cartEmpty">
@@ -346,6 +348,7 @@
                         <div class="form-field"><label>Medida</label><select id="newMedidaSelect"><option value="">Seleccione...</option></select></div>
                         <div class="form-field"><label>Ubicación</label><select id="newUbicacion"><option value="">Seleccione...</option></select></div>
                         <div class="form-field"><label>Stock mínimo</label><input type="number" id="newStockMin" placeholder="0"></div>
+                        <div class="form-field"><label>Vence (opcional)</label><input type="date" id="newVencimiento"></div>
                         <div class="form-field"><label>Stock actual</label><input type="number" id="newStock" placeholder="0"></div>
                         <div class="form-field"><label>Precio compra</label><input type="number" id="newPrecioCompra" placeholder="0.00" step="0.01"></div>
                         <div class="form-field"><label>Precio venta</label><input type="number" id="newPrecio" placeholder="0.00" step="0.01"></div>
@@ -556,6 +559,23 @@
             </div>
         </div>
 
+        <!-- MODAL DE AVISOS DE INVENTARIO -->
+        <div class="modal-overlay hidden" id="modalAvisoStock">
+            <div class="modal-box" style="max-width: 560px;">
+                <h2>Avisos de inventario</h2>
+
+                <h3 class="sol-titulo">Stock bajo</h3>
+                <div id="avisoStockLista" class="aviso-lista"></div>
+
+                <h3 class="sol-titulo">Próximos a vencer</h3>
+                <div id="avisoVenceLista" class="aviso-lista"></div>
+
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="cerrarAvisoStock()">Cerrar</button>
+                </div>
+            </div>
+        </div>
+
         <!-- MODAL DE CAJA -->
         <div class="modal-overlay hidden" id="modalCaja">
             <div class="modal-box">
@@ -717,6 +737,7 @@
                         <div class="form-field"><label>Precio venta</label><input type="number" step="0.01" id="prodPrecio"></div>
                         <div class="form-field"><label>Stock</label><input type="number" id="prodStock"></div>
                         <div class="form-field"><label>Stock mínimo</label><input type="number" id="prodStockMin"></div>
+                        <div class="form-field"><label>Vence</label><input type="date" id="prodVencimiento"></div>
                         <div class="form-field prod-check">
                             <input type="checkbox" id="prodAplicaIva">
                             <label for="prodAplicaIva">Paga IVA</label>
@@ -769,12 +790,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261208d"></script>
-    <script src="js/auth.js?v=20261208d"></script>
-    <script src="js/offline.js?v=20261208d"></script>
-    <script src="js/pos.js?v=20261208d"></script>
-    <script src="js/realtime.js?v=20261208d"></script>
-    <script src="modulos/ticket/ticket.js?v=20261208d"></script>
-    <script src="js/ventas.js?v=20261208d"></script>
+    <script src="js/db.js?v=20261208e"></script>
+    <script src="js/auth.js?v=20261208e"></script>
+    <script src="js/offline.js?v=20261208e"></script>
+    <script src="js/pos.js?v=20261208e"></script>
+    <script src="js/realtime.js?v=20261208e"></script>
+    <script src="modulos/ticket/ticket.js?v=20261208e"></script>
+    <script src="js/ventas.js?v=20261208e"></script>
 </body>
 </html>
