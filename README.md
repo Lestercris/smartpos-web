@@ -116,6 +116,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 29. `sql/029_realtime_productos.sql` — Realtime de productos para mantener POS y avisos sincronizados.
 30. `sql/030_permisos_productos.sql` — permisos de escritura en productos e imágenes.
 31. `sql/031_retiro_parcial.sql` — retiro parcial por lote/caja y reposición de productos vencidos.
+32. `sql/032_a_retirar.sql` — etiqueta A RETIRAR y bloqueo de reposición con stock vencido.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

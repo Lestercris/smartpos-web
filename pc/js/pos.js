@@ -104,121 +104,187 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Modal genérico para crear categorías, proveedores, ubicaciones...
+    let crearRapidoCallback = null;
+
+    window.abrirCrearRapido = function (titulo, campos, callback) {
+        document.getElementById('crearRapidoTitulo').textContent = titulo;
+        document.getElementById('crearRapidoCampos').innerHTML = campos.map(campo => `
+            <div class="form-field mb-20">
+                <label>${escaparTexto(campo.label)}</label>
+                <input type="${campo.type || 'text'}"
+                       data-campo="${campo.campo}"
+                       placeholder="${escaparTexto(campo.placeholder || '')}"
+                       value="${escaparTexto(campo.value || '')}">
+            </div>
+        `).join('');
+
+        crearRapidoCallback = callback;
+        document.getElementById('modalCrearRapido').classList.remove('hidden');
+
+        setTimeout(() => {
+            const primero = document.querySelector('#crearRapidoCampos input');
+            if (primero) primero.focus();
+        }, 60);
+    };
+
+    window.cerrarCrearRapido = function () {
+        document.getElementById('modalCrearRapido').classList.add('hidden');
+        crearRapidoCallback = null;
+    };
+
+    window.confirmarCrearRapido = async function () {
+        if (!crearRapidoCallback) return;
+
+        const valores = {};
+        document.querySelectorAll('#crearRapidoCampos input').forEach(input => {
+            valores[input.dataset.campo] = input.value.trim();
+        });
+
+        const resultado = await crearRapidoCallback(valores);
+        if (resultado) cerrarCrearRapido();
+    };
+
     // Crear categoría sin salir del formulario de producto
-    window.agregarCategoriaRapida = async function (selectId, subSelectId) {
-        const nombre = window.prompt('Nombre de la nueva categoría');
-        if (!nombre || !nombre.trim()) return;
-
-        try {
-            const { data, error } = await supabaseClient
-                .from('categorias')
-                .insert([{ nombre: nombre.trim() }])
-                .select('*')
-                .single();
-
-            if (error) throw error;
-
-            listaCategorias.push(data);
-            listaCategorias.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
-
-            ['newCategoria', 'prodCategoria'].forEach(id => {
-                const select = document.getElementById(id);
-                if (!select) return;
-
-                const elegido = id === selectId ? String(data.id) : select.value;
-                select.innerHTML = '<option value="">—</option>' +
-                    listaCategorias.map(c => `<option value="${c.id}">${escaparTexto(c.nombre)}</option>`).join('');
-                select.value = elegido;
-            });
-
-            if (subSelectId && document.getElementById(subSelectId)) {
-                await cargarSubcategoriasEdicion(data.id, null);
+    window.agregarCategoriaRapida = function (selectId, subSelectId) {
+        abrirCrearRapido('Nueva categoría', [
+            { campo: 'nombre', label: 'Nombre de la categoría', placeholder: 'Ej: Bebidas' }
+        ], async (valores) => {
+            if (!valores.nombre) {
+                mostrarNotificacion('Escribe el nombre de la categoría', 'error');
+                return false;
             }
 
-            mostrarNotificacion('Categoría creada', 'success');
-        } catch (err) {
-            mostrarNotificacion('No se pudo crear: ' + (err.message || 'error'), 'error');
-        }
+            try {
+                const { data, error } = await supabaseClient
+                    .from('categorias')
+                    .insert([{ nombre: valores.nombre }])
+                    .select('*')
+                    .single();
+
+                if (error) throw error;
+
+                listaCategorias.push(data);
+                listaCategorias.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+
+                ['newCategoria', 'prodCategoria'].forEach(id => {
+                    const select = document.getElementById(id);
+                    if (!select) return;
+
+                    const elegido = id === selectId ? String(data.id) : select.value;
+                    select.innerHTML = '<option value="">—</option>' +
+                        listaCategorias.map(c => `<option value="${c.id}">${escaparTexto(c.nombre)}</option>`).join('');
+                    select.value = elegido;
+                });
+
+                if (subSelectId && document.getElementById(subSelectId)) {
+                    await cargarSubcategoriasEdicion(data.id, null);
+                }
+
+                mostrarNotificacion('Categoría creada', 'success');
+                return true;
+            } catch (err) {
+                mostrarNotificacion('No se pudo crear: ' + (err.message || 'error'), 'error');
+                return false;
+            }
+        });
     };
 
     // Crear proveedor sin salir del formulario de producto
-    window.agregarProveedorRapido = async function (selectId) {
-        const nombre = window.prompt('Nombre o razón social del proveedor');
-        if (!nombre || !nombre.trim()) return;
+    window.agregarProveedorRapido = function (selectId) {
+        abrirCrearRapido('Nuevo proveedor', [
+            { campo: 'nombre', label: 'Nombre o razón social', placeholder: 'Ej: Distribuidora X' },
+            { campo: 'documento', label: 'Documento / RUC', placeholder: 'Ej: 12345678' }
+        ], async (valores) => {
+            if (!valores.nombre) {
+                mostrarNotificacion('Escribe el nombre del proveedor', 'error');
+                return false;
+            }
 
-        const documento = window.prompt('Documento o RUC del proveedor');
-        if (!documento || !documento.trim()) {
-            return mostrarNotificacion('El documento es obligatorio para el proveedor', 'error');
-        }
+            if (!valores.documento) {
+                mostrarNotificacion('El documento es obligatorio para el proveedor', 'error');
+                return false;
+            }
 
-        try {
-            const { data, error } = await supabaseClient
-                .from('proveedores')
-                .insert([{
-                    nombre: nombre.trim(),
-                    numero_documento: documento.trim(),
-                    telefono: '',
-                    contacto: ''
-                }])
-                .select('*')
-                .single();
+            try {
+                const { data, error } = await supabaseClient
+                    .from('proveedores')
+                    .insert([{
+                        nombre: valores.nombre,
+                        numero_documento: valores.documento,
+                        telefono: '',
+                        contacto: ''
+                    }])
+                    .select('*')
+                    .single();
 
-            if (error) throw error;
+                if (error) throw error;
 
-            listaProveedores.push(data);
-            listaProveedores.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+                listaProveedores.push(data);
+                listaProveedores.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
 
-            ['newProveedor', 'prodProveedor'].forEach(id => {
-                const select = document.getElementById(id);
-                if (!select) return;
+                ['newProveedor', 'prodProveedor'].forEach(id => {
+                    const select = document.getElementById(id);
+                    if (!select) return;
 
-                const elegido = id === selectId ? String(data.id) : select.value;
-                select.innerHTML = '<option value="">—</option>' +
-                    listaProveedores.map(p => `<option value="${p.id}">${escaparTexto(p.nombre)}</option>`).join('');
-                select.value = elegido;
-            });
+                    const elegido = id === selectId ? String(data.id) : select.value;
+                    select.innerHTML = '<option value="">—</option>' +
+                        listaProveedores.map(p => `<option value="${p.id}">${escaparTexto(p.nombre)}</option>`).join('');
+                    select.value = elegido;
+                });
 
-            mostrarNotificacion('Proveedor creado', 'success');
-        } catch (err) {
-            mostrarNotificacion('No se pudo crear el proveedor: ' + (err.message || 'error'), 'error');
-        }
+                mostrarNotificacion('Proveedor creado', 'success');
+                return true;
+            } catch (err) {
+                mostrarNotificacion('No se pudo crear el proveedor: ' + (err.message || 'error'), 'error');
+                return false;
+            }
+        });
     };
 
     // Crear ubicación sin salir del formulario de producto
-    window.agregarUbicacionRapida = async function (selectId) {
-        const nombre = window.prompt('Nombre de la nueva ubicación');
-        if (!nombre || !nombre.trim()) return;
+    window.agregarUbicacionRapida = function (selectId) {
+        abrirCrearRapido('Nueva ubicación', [
+            { campo: 'nombre', label: 'Nombre de la ubicación', placeholder: 'Ej: Almacén 2' }
+        ], async (valores) => {
+            if (!valores.nombre) {
+                mostrarNotificacion('Escribe el nombre de la ubicación', 'error');
+                return false;
+            }
 
-        try {
-            const { data, error } = await supabaseClient
-                .from('ubicaciones')
-                .insert([{ nombre: nombre.trim() }])
-                .select('*')
-                .single();
+            try {
+                const { data, error } = await supabaseClient
+                    .from('ubicaciones')
+                    .insert([{ nombre: valores.nombre }])
+                    .select('*')
+                    .single();
 
-            if (error) throw error;
+                if (error) throw error;
 
-            listaUbicaciones.push(data);
-            listaUbicaciones.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+                listaUbicaciones.push(data);
+                listaUbicaciones.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
 
-            ['newUbicacion', 'prodUbicacion'].forEach(id => {
-                const select = document.getElementById(id);
-                if (!select) return;
+                ['newUbicacion', 'prodUbicacion'].forEach(id => {
+                    const select = document.getElementById(id);
+                    if (!select) return;
 
-                const elegido = id === selectId ? String(data.id) : select.value;
-                select.innerHTML = '<option value="">—</option>' +
-                    listaUbicaciones.map(u => `<option value="${u.id}">${escaparTexto(u.nombre)}</option>`).join('');
-                select.value = elegido;
-            });
+                    const elegido = id === selectId ? String(data.id) : select.value;
+                    select.innerHTML = '<option value="">—</option>' +
+                        listaUbicaciones.map(u => `<option value="${u.id}">${escaparTexto(u.nombre)}</option>`).join('');
+                    select.value = elegido;
+                });
 
-            mostrarNotificacion('Ubicación creada', 'success');
-        } catch (err) {
-            mostrarNotificacion('No se pudo crear la ubicación: ' + (err.message || 'error'), 'error');
-        }
+                mostrarNotificacion('Ubicación creada', 'success');
+                return true;
+            } catch (err) {
+                mostrarNotificacion('No se pudo crear la ubicación: ' + (err.message || 'error'), 'error');
+                return false;
+            }
+        });
     };
 
     // Crear subcategoría sin salir del formulario de producto
-    window.agregarSubcategoriaRapida = async function (categoriaSelectId, subSelectId) {
+    window.agregarSubcategoriaRapida = function (categoriaSelectId, subSelectId) {
         const selectCategoria = document.getElementById(categoriaSelectId);
         const categoriaId = selectCategoria ? selectCategoria.value : '';
 
@@ -226,35 +292,43 @@ document.addEventListener('DOMContentLoaded', () => {
             return mostrarNotificacion('Elige una categoría primero', 'error');
         }
 
-        const nombre = window.prompt('Nombre de la nueva subcategoría');
-        if (!nombre || !nombre.trim()) return;
-
-        try {
-            const { data, error } = await supabaseClient
-                .from('subcategorias')
-                .insert([{ nombre: nombre.trim(), categoria_id: categoriaId }])
-                .select('*')
-                .single();
-
-            if (error) throw error;
-
-            if (subSelectId === 'prodSubcategoria') {
-                await cargarSubcategoriasEdicion(categoriaId, data.id);
-            } else {
-                const subs = await subcategoriasDe(categoriaId);
-                const select = document.getElementById(subSelectId);
-
-                if (select) {
-                    select.innerHTML = '<option value="">—</option>' +
-                        subs.map(s => `<option value="${s.id}">${escaparTexto(s.nombre)}</option>`).join('');
-                    select.value = String(data.id);
-                }
+        abrirCrearRapido('Nueva subcategoría', [
+            { campo: 'nombre', label: 'Nombre de la subcategoría', placeholder: 'Ej: Aguas' }
+        ], async (valores) => {
+            if (!valores.nombre) {
+                mostrarNotificacion('Escribe el nombre de la subcategoría', 'error');
+                return false;
             }
 
-            mostrarNotificacion('Subcategoría creada', 'success');
-        } catch (err) {
-            mostrarNotificacion('No se pudo crear: ' + (err.message || 'error'), 'error');
-        }
+            try {
+                const { data, error } = await supabaseClient
+                    .from('subcategorias')
+                    .insert([{ nombre: valores.nombre, categoria_id: categoriaId }])
+                    .select('*')
+                    .single();
+
+                if (error) throw error;
+
+                if (subSelectId === 'prodSubcategoria') {
+                    await cargarSubcategoriasEdicion(categoriaId, data.id);
+                } else {
+                    const subs = await subcategoriasDe(categoriaId);
+                    const select = document.getElementById(subSelectId);
+
+                    if (select) {
+                        select.innerHTML = '<option value="">—</option>' +
+                            subs.map(s => `<option value="${s.id}">${escaparTexto(s.nombre)}</option>`).join('');
+                        select.value = String(data.id);
+                    }
+                }
+
+                mostrarNotificacion('Subcategoría creada', 'success');
+                return true;
+            } catch (err) {
+                mostrarNotificacion('No se pudo crear: ' + (err.message || 'error'), 'error');
+                return false;
+            }
+        });
     };
 
     // Datos del negocio para el ticket (se guardan en smartpos_config)
@@ -969,6 +1043,16 @@ document.addEventListener('DOMContentLoaded', () => {
             return mostrarNotificacion(`No hay stock de ${producto.nombre}`, 'error');
         }
 
+        const hoyISO = new Date().toISOString().slice(0, 10);
+        const vencido = producto.fecha_vencimiento && producto.fecha_vencimiento < hoyISO;
+
+        if (producto.a_retirar === true || vencido) {
+            inputCode.classList.add('input-error');
+            setTimeout(() => inputCode.classList.remove('input-error'), 800);
+            inputCode.value = '';
+            return mostrarNotificacion(`${producto.nombre} está marcado A RETIRAR`, 'error');
+        }
+
         const promo = promoVigente(producto.id);
         const precioBase = Number(producto.precio);
         const esNxm = promo && promo.tipo === 'NXM' && Number(promo.lleva) >= 2 && Number(promo.paga) >= 1;
@@ -1522,6 +1606,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const pC = Number(prod.precio_compra) || 0, pV = Number(prod.precio) || 0;
                 const margen = pV - pC, pct = pC > 0 ? ((margen / pC) * 100).toFixed(1) : '0.0';
                 const oculto = prod.activo === false;
+                const hoyISO = new Date().toISOString().slice(0, 10);
+                const marcadoRetirar = prod.a_retirar === true || (prod.fecha_vencimiento && prod.fecha_vencimiento < hoyISO);
+                const etiquetaRetirar = marcadoRetirar ? ' <span class="badge-retirar">A RETIRAR</span>' : '';
                 const tr = document.createElement('tr');
                 if (oculto) tr.className = 'fila-oculta';
                 const tdImg = document.createElement('td');
@@ -1537,7 +1624,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : `<button class="btn-icon btn-danger" title="Quitar del listado" onclick="eliminarProducto(${prod.id})">🗑️</button>`;
 
                 tr.innerHTML = `
-                    <td>${prod.codigo}</td><td>${prod.nombre}</td><td>${prod.categorias ? prod.categorias.nombre : '-'}</td><td>${prod.unidades_medida ? prod.unidades_medida.abreviatura : '-'}</td><td>${prod.stock_minimo || 0}</td><td style="font-weight:bold; color:${prod.stock <= prod.stock_minimo ? 'red' : 'green'}">${prod.stock}</td><td>$${pC.toFixed(2)}</td><td>$${pV.toFixed(2)}</td><td style="color: ${prod.aplica_iva ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prod.aplica_iva ? Number((IVA_RATE * 100).toFixed(2)) + '%' : 'No'}</td><td>$${margen.toFixed(2)}</td><td>${pct}%</td><td>${prod.proveedores ? prod.proveedores.nombre : '-'}</td><td class="td-acciones"><button class="btn-icon btn-stock" title="Entrada / salida de stock" onclick="abrirModalStock(${prod.id})">📦</button><button class="btn-icon btn-ver" title="Ver y editar" onclick="verProducto(${prod.id})">✏️</button>${botonFinal}</td>`;
+                    <td>${prod.codigo}</td><td>${escaparTexto(prod.nombre)}${etiquetaRetirar}</td><td>${prod.categorias ? prod.categorias.nombre : '-'}</td><td>${prod.unidades_medida ? prod.unidades_medida.abreviatura : '-'}</td><td>${prod.stock_minimo || 0}</td><td style="font-weight:bold; color:${prod.stock <= prod.stock_minimo ? 'red' : 'green'}">${prod.stock}</td><td>$${pC.toFixed(2)}</td><td>$${pV.toFixed(2)}</td><td style="color: ${prod.aplica_iva ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prod.aplica_iva ? Number((IVA_RATE * 100).toFixed(2)) + '%' : 'No'}</td><td>$${margen.toFixed(2)}</td><td>${pct}%</td><td>${prod.proveedores ? prod.proveedores.nombre : '-'}</td><td class="td-acciones"><button class="btn-icon btn-stock" title="Entrada / salida de stock" onclick="abrirModalStock(${prod.id})">📦</button><button class="btn-icon btn-ver" title="Ver y editar" onclick="verProducto(${prod.id})">✏️</button>${botonFinal}</td>`;
                 tr.insertBefore(tdImg, tr.firstChild); tbody.appendChild(tr);
             });
         }

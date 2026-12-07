@@ -245,7 +245,7 @@ async function cargarDashboard() {
             supabaseClient.from('compras').select('total,created_at').gte('created_at', inicioDelMes()),
             supabaseClient.from('ventas').select('id,total,estado,usuario,created_at').order('created_at', { ascending: false }).limit(8),
             supabaseClient.from('compras').select('id,total,created_at,proveedores(nombre)').order('created_at', { ascending: false }).limit(5),
-            supabaseClient.from('productos').select('id,nombre,stock,stock_minimo,fecha_vencimiento').eq('activo', true),
+            supabaseClient.from('productos').select('id,nombre,stock,stock_minimo,fecha_vencimiento,a_retirar').eq('activo', true),
             supabaseClient.from('perfiles').select('id,activo,bloqueado'),
             supabaseClient.from('ventas').select('created_at,total,estado').gte('created_at', inicioHace7Dias())
         ]);
@@ -321,9 +321,10 @@ async function cargarDashboard() {
                         ? `vencido hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`
                         : (dias === 0 ? 'vence hoy' : (dias === 1 ? 'vence mañana' : `en ${dias} días`));
                     const color = dias < 0 ? 'color:#dc2626;' : '';
+                    const etiqueta = (p.a_retirar || dias < 0) ? ' <span class="badge-retirar">A RETIRAR</span>' : '';
 
                     return `<div class="bo-lista-item clickable" onclick="abrirVencimiento(${p.id})">
-                        <span>${escapar(p.nombre)}</span><b style="${color}">${fechaTexto} · ${texto}</b>
+                        <span>${escapar(p.nombre)}${etiqueta}</span><b style="${color}">${fechaTexto} · ${texto}</b>
                     </div>`;
                 }).join('')
             : '<p class="empty">Sin vencimientos próximos</p>';
@@ -627,12 +628,13 @@ window.abrirCompra = async function (id) {
 let vencimientoId = null;
 let vencimientoStock = 0;
 let vencimientoNombre = '';
+let vencimientoRetirar = false;
 
 window.abrirVencimiento = async function (id) {
     try {
         const { data: producto, error } = await supabaseClient
             .from('productos')
-            .select('id,nombre,stock,fecha_vencimiento, unidades_medida(abreviatura,nombre)')
+            .select('id,nombre,codigo,stock,fecha_vencimiento,a_retirar, unidades_medida(abreviatura,nombre)')
             .eq('id', id)
             .single();
 
@@ -641,6 +643,7 @@ window.abrirVencimiento = async function (id) {
         vencimientoId = id;
         vencimientoStock = Number(producto.stock || 0);
         vencimientoNombre = producto.nombre;
+        vencimientoRetirar = producto.a_retirar === true;
 
         const fecha = new Date(producto.fecha_vencimiento + 'T00:00:00');
         const hoy = new Date();
@@ -655,8 +658,13 @@ window.abrirVencimiento = async function (id) {
             ? `${producto.unidades_medida.abreviatura} - ${producto.unidades_medida.nombre}`
             : 'Unidad';
 
+        const etiquetaRetirar = (vencimientoRetirar || dias < 0)
+            ? ' <span class="badge-retirar">A RETIRAR</span>'
+            : '';
+
         $('boVencimientoInfo').innerHTML = `
-            <b>${escapar(producto.nombre)}</b><br>
+            <b>${escapar(producto.nombre)}</b>${etiquetaRetirar}<br>
+            Código: ${escapar(producto.codigo || '-')}<br>
             Vence: ${fechaTexto} (${texto})<br>
             Presentación: ${escapar(presentacion)}<br>
             Stock actual: <b>${vencimientoStock}</b>
@@ -710,6 +718,10 @@ window.retirarVencido = async function (todoYOcultar) {
 
 window.reponerVencido = async function () {
     if (!vencimientoId) return;
+
+    if (vencimientoRetirar && vencimientoStock > 0) {
+        return alerta('Primero retira el stock vencido. Después podrás reponer.');
+    }
 
     const lote = $('boVencLote').value.trim();
     const cantidad = parseInt($('boVencCantidad').value) || 0;

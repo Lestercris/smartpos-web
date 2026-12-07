@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261208n">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208n">
+    <link rel="stylesheet" href="css/styles.css?v=20261208o">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208o">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -576,6 +576,18 @@
             </div>
         </div>
 
+        <!-- MODAL CREAR RÁPIDO (categoría, proveedor, ubicación...) -->
+        <div class="modal-overlay hidden" id="modalCrearRapido">
+            <div class="modal-box" style="max-width: 440px;">
+                <h2 id="crearRapidoTitulo">Crear</h2>
+                <div id="crearRapidoCampos"></div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="cerrarCrearRapido()">Cancelar</button>
+                    <button class="btn btn-primary" onclick="confirmarCrearRapido()">Crear</button>
+                </div>
+            </div>
+        </div>
+
         <!-- MODAL DE CAJA -->
         <div class="modal-overlay hidden" id="modalCaja">
             <div class="modal-box">
@@ -791,12 +803,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261208n"></script>
-    <script src="js/auth.js?v=20261208n"></script>
-    <script src="js/offline.js?v=20261208n"></script>
-    <script src="js/pos.js?v=20261208n"></script>
-    <script src="js/realtime.js?v=20261208n"></script>
-    <script src="modulos/ticket/ticket.js?v=20261208n"></script>
-    <script src="js/ventas.js?v=20261208n"></script>
+    <script src="js/db.js?v=20261208o"></script>
+    <script src="js/auth.js?v=20261208o"></script>
+    <script src="js/offline.js?v=20261208o"></script>
+    <script src="js/pos.js?v=20261208o"></script>
+    <script src="js/realtime.js?v=20261208o"></script>
+    <script src="modulos/ticket/ticket.js?v=20261208o"></script>
+    <script src="js/ventas.js?v=20261208o"></script>
 </body>
 </html>
