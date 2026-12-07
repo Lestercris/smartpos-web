@@ -141,6 +141,82 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Crear proveedor sin salir del formulario de producto
+    window.agregarProveedorRapido = async function (selectId) {
+        const nombre = window.prompt('Nombre o razón social del proveedor');
+        if (!nombre || !nombre.trim()) return;
+
+        const documento = window.prompt('Documento o RUC del proveedor');
+        if (!documento || !documento.trim()) {
+            return mostrarNotificacion('El documento es obligatorio para el proveedor', 'error');
+        }
+
+        try {
+            const { data, error } = await supabaseClient
+                .from('proveedores')
+                .insert([{
+                    nombre: nombre.trim(),
+                    numero_documento: documento.trim(),
+                    telefono: '',
+                    contacto: ''
+                }])
+                .select('*')
+                .single();
+
+            if (error) throw error;
+
+            listaProveedores.push(data);
+            listaProveedores.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+
+            ['newProveedor', 'prodProveedor'].forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+
+                const elegido = id === selectId ? String(data.id) : select.value;
+                select.innerHTML = '<option value="">—</option>' +
+                    listaProveedores.map(p => `<option value="${p.id}">${escaparTexto(p.nombre)}</option>`).join('');
+                select.value = elegido;
+            });
+
+            mostrarNotificacion('Proveedor creado', 'success');
+        } catch (err) {
+            mostrarNotificacion('No se pudo crear el proveedor: ' + (err.message || 'error'), 'error');
+        }
+    };
+
+    // Crear ubicación sin salir del formulario de producto
+    window.agregarUbicacionRapida = async function (selectId) {
+        const nombre = window.prompt('Nombre de la nueva ubicación');
+        if (!nombre || !nombre.trim()) return;
+
+        try {
+            const { data, error } = await supabaseClient
+                .from('ubicaciones')
+                .insert([{ nombre: nombre.trim() }])
+                .select('*')
+                .single();
+
+            if (error) throw error;
+
+            listaUbicaciones.push(data);
+            listaUbicaciones.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+
+            ['newUbicacion', 'prodUbicacion'].forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+
+                const elegido = id === selectId ? String(data.id) : select.value;
+                select.innerHTML = '<option value="">—</option>' +
+                    listaUbicaciones.map(u => `<option value="${u.id}">${escaparTexto(u.nombre)}</option>`).join('');
+                select.value = elegido;
+            });
+
+            mostrarNotificacion('Ubicación creada', 'success');
+        } catch (err) {
+            mostrarNotificacion('No se pudo crear la ubicación: ' + (err.message || 'error'), 'error');
+        }
+    };
+
     // Crear subcategoría sin salir del formulario de producto
     window.agregarSubcategoriaRapida = async function (categoriaSelectId, subSelectId) {
         const selectCategoria = document.getElementById(categoriaSelectId);
@@ -1374,7 +1450,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (/duplicate key/i.test(texto)) return 'Ya existe un producto con ese código.';
         if (/row-level security|permission denied|insufficient privilege/i.test(texto)) {
-            return 'No tienes permiso para guardar productos.';
+            return 'No tienes permiso para guardar productos. [' + texto + ']';
         }
         if (/column .* does not exist/i.test(texto)) {
             const campo = texto.match(/column\s+"?([^\s"]+)"?\s+does not exist/i);
@@ -1700,6 +1776,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!navigator.onLine) {
             return mostrarNotificacion('Sin conexión: no se puede guardar el producto', 'error');
+        }
+
+        try {
+            const { data: sesion } = await supabaseClient.auth.getSession();
+            if (!sesion || !sesion.session) {
+                return mostrarNotificacion('Tu sesión caducó. Cierra sesión y vuelve a entrar.', 'error');
+            }
+        } catch (err) {
+            /* si falla la comprobación, se intenta guardar igual */
         }
 
         const botonGuardar = document.getElementById('btnGuardarEdicion');

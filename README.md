@@ -114,6 +114,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 27. `sql/027_vencimientos.sql` — fecha de vencimiento de los productos.
 28. `sql/028_retirar_vencido.sql` — retirar stock de productos vencidos (y opcionalmente ocultarlos).
 29. `sql/029_realtime_productos.sql` — Realtime de productos para mantener POS y avisos sincronizados.
+30. `sql/030_permisos_productos.sql` — permisos de escritura en productos e imágenes.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

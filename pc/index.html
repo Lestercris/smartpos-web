@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261208j">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208j">
+    <link rel="stylesheet" href="css/styles.css?v=20261208l">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208l">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -342,11 +342,11 @@
                     <div class="form-grid-productos">
                         <div class="form-field"><label>Código</label><input type="text" id="newCodigo" placeholder="Ej: 8480013525103"></div>
                         <div class="form-field"><label>Producto</label><input type="text" id="newNombre" placeholder="Ej: Leche Entera 1L"></div>
-                        <div class="form-field"><label>Proveedor</label><select id="newProveedor"><option value="">Seleccione...</option></select></div>
+                        <div class="form-field"><label>Proveedor <button type="button" class="btn-mini" title="Crear proveedor" onclick="agregarProveedorRapido('newProveedor')">＋</button></label><select id="newProveedor"><option value="">Seleccione...</option></select></div>
                         <div class="form-field"><label>Categoría <button type="button" class="btn-mini" title="Crear categoría" onclick="agregarCategoriaRapida('newCategoria')">＋</button></label><select id="newCategoria"><option value="">Seleccione...</option></select></div>
                         <div class="form-field"><label>Subcategoría <button type="button" class="btn-mini" title="Crear subcategoría" onclick="agregarSubcategoriaRapida('newCategoria', 'newSubcategoria')">＋</button></label><select id="newSubcategoria"><option value="">Seleccione...</option></select></div>
                         <div class="form-field"><label>Medida</label><select id="newMedidaSelect"><option value="">Seleccione...</option></select></div>
-                        <div class="form-field"><label>Ubicación</label><select id="newUbicacion"><option value="">Seleccione...</option></select></div>
+                        <div class="form-field"><label>Ubicación <button type="button" class="btn-mini" title="Crear ubicación" onclick="agregarUbicacionRapida('newUbicacion')">＋</button></label><select id="newUbicacion"><option value="">Seleccione...</option></select></div>
                         <div class="form-field"><label>Stock mínimo</label><input type="number" id="newStockMin" placeholder="0"></div>
                         <div class="form-field"><label>Vence (opcional)</label><input type="date" id="newVencimiento"></div>
                         <div class="form-field"><label>Stock actual</label><input type="number" id="newStock" placeholder="0"></div>
@@ -732,8 +732,8 @@
                         <div class="form-field"><label>Medida</label><select id="prodMedida"></select></div>
                         <div class="form-field"><label>Categoría <button type="button" class="btn-mini" title="Crear categoría" onclick="agregarCategoriaRapida('prodCategoria', 'prodSubcategoria')">＋</button></label><select id="prodCategoria" onchange="cambiarCategoriaEdicion(this.value)"></select></div>
                         <div class="form-field"><label>Subcategoría <button type="button" class="btn-mini" title="Crear subcategoría" onclick="agregarSubcategoriaRapida('prodCategoria', 'prodSubcategoria')">＋</button></label><select id="prodSubcategoria"></select></div>
-                        <div class="form-field"><label>Proveedor</label><select id="prodProveedor"></select></div>
-                        <div class="form-field"><label>Ubicación</label><select id="prodUbicacion"></select></div>
+                        <div class="form-field"><label>Proveedor <button type="button" class="btn-mini" title="Crear proveedor" onclick="agregarProveedorRapido('prodProveedor')">＋</button></label><select id="prodProveedor"></select></div>
+                        <div class="form-field"><label>Ubicación <button type="button" class="btn-mini" title="Crear ubicación" onclick="agregarUbicacionRapida('prodUbicacion')">＋</button></label><select id="prodUbicacion"></select></div>
                         <div class="form-field"><label>Precio compra</label><input type="number" step="0.01" id="prodPrecioCompra"></div>
                         <div class="form-field"><label>Precio venta</label><input type="number" step="0.01" id="prodPrecio"></div>
                         <div class="form-field"><label>Stock</label><input type="number" id="prodStock"></div>
@@ -791,12 +791,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261208j"></script>
-    <script src="js/auth.js?v=20261208j"></script>
-    <script src="js/offline.js?v=20261208j"></script>
-    <script src="js/pos.js?v=20261208j"></script>
-    <script src="js/realtime.js?v=20261208j"></script>
-    <script src="modulos/ticket/ticket.js?v=20261208j"></script>
-    <script src="js/ventas.js?v=20261208j"></script>
+    <script src="js/db.js?v=20261208l"></script>
+    <script src="js/auth.js?v=20261208l"></script>
+    <script src="js/offline.js?v=20261208l"></script>
+    <script src="js/pos.js?v=20261208l"></script>
+    <script src="js/realtime.js?v=20261208l"></script>
+    <script src="modulos/ticket/ticket.js?v=20261208l"></script>
+    <script src="js/ventas.js?v=20261208l"></script>
 </body>
 </html>
