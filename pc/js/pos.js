@@ -1164,6 +1164,9 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('Detalle técnico:', texto);
 
         if (!texto) return 'Algo salió mal. Inténtalo otra vez.';
+        if (/could not find the table|pgrst205|could not find the function|pgrst202/i.test(texto)) {
+            return 'falta configurar la base de datos (tabla o función no encontrada). Ejecuta los scripts SQL pendientes.';
+        }
         if (/stock|existencia|inventario/i.test(texto)) return 'No hay stock suficiente para esa venta.';
         if (/violates foreign key constraint/i.test(texto)) return 'No se puede eliminar porque está en uso.';
         if (/row-level security|permission denied/i.test(texto)) return 'No hay permiso para esta acción.';
