@@ -41,6 +41,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!document.hidden) cargarAvisoStock();
         });
 
+        window.addEventListener('online', sincronizarTurnoLocal);
+        if (navigator.onLine) sincronizarTurnoLocal();
+
         const params = new URLSearchParams(window.location.search);
         if (params.get('tab') === 'compras' && window.usuarioActual) {
             const rol = window.usuarioActual.rol;
@@ -846,7 +849,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ==================== LÓGICA DE CAJA Y TURNOS ====================
+    function pintarEstadoCaja(abierta) {
+        const btn = document.getElementById('btnCaja');
+        if (!btn) return;
+
+        if (abierta) {
+            btn.textContent = '🔴 Cerrar Caja';
+            btn.className = 'btn btn-danger';
+            btn.onclick = abrirModalCerrarCaja;
+            document.getElementById('btnCobrar').disabled = false;
+        } else {
+            btn.textContent = '🟢 Abrir Caja';
+            btn.className = 'btn btn-success';
+            btn.onclick = abrirModalAbrirCaja;
+            document.getElementById('btnCobrar').disabled = true;
+        }
+    }
+
     async function verificarEstadoCaja() {
+        if (!navigator.onLine) {
+            const guardado = localStorage.getItem('smartpos_turno_local');
+
+            if (guardado) {
+                try {
+                    turnoActual = JSON.parse(guardado);
+                    pintarEstadoCaja(true);
+                    return;
+                } catch (err) { /* local inválido */ }
+            }
+        }
+
         let data = null;
 
         try {
@@ -872,18 +904,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (data && data.length > 0) {
             turnoActual = data[0];
-            const btn = document.getElementById('btnCaja');
-            btn.textContent = '🔴 Cerrar Caja';
-            btn.className = 'btn btn-danger';
-            btn.onclick = abrirModalCerrarCaja;
-            document.getElementById('btnCobrar').disabled = false;
+            pintarEstadoCaja(true);
         } else {
             turnoActual = null;
-            const btn = document.getElementById('btnCaja');
-            btn.textContent = '🟢 Abrir Caja';
-            btn.className = 'btn btn-success';
-            btn.onclick = abrirModalAbrirCaja;
-            document.getElementById('btnCobrar').disabled = true;
+            pintarEstadoCaja(false);
+        }
+    }
+
+    // Si se abrió caja sin conexión, se envía al volver internet
+    async function sincronizarTurnoLocal() {
+        const guardado = localStorage.getItem('smartpos_turno_local');
+        if (!guardado || !navigator.onLine) return;
+
+        // Si ya hay un turno real abierto, no se duplica
+        if (turnoActual && !turnoActual.local) {
+            localStorage.removeItem('smartpos_turno_local');
+            return;
+        }
+
+        try {
+            const local = JSON.parse(guardado);
+
+            const { data, error } = await supabaseClient.from('turnos').insert([{
+                usuario: local.usuario,
+                monto_inicial: local.monto_inicial,
+                estado: 'ABIERTO'
+            }]).select('*').single();
+
+            if (error) throw error;
+
+            localStorage.removeItem('smartpos_turno_local');
+            turnoActual = data;
+            pintarEstadoCaja(true);
+            mostrarNotificacion('Caja sincronizada', 'success');
+        } catch (err) {
+            /* se reintentará al volver a conectar */
         }
     }
 
@@ -900,20 +955,26 @@ document.addEventListener('DOMContentLoaded', () => {
     window.abrirModalCerrarCaja = async function() {
         if (!turnoActual) return;
         
-        let respuesta = await supabaseClient.from('ventas')
-            .select('total, estado, metodo_pago')
-            .gte('created_at', turnoActual.fecha_apertura);
+        let respuesta = { data: [] };
 
-        // Compatibilidad si todavía no existen las columnas nuevas
-        if (respuesta.error) {
+        try {
             respuesta = await supabaseClient.from('ventas')
-                .select('total, estado')
+                .select('total, estado, metodo_pago')
                 .gte('created_at', turnoActual.fecha_apertura);
-        }
-        if (respuesta.error) {
-            respuesta = await supabaseClient.from('ventas')
-                .select('total')
-                .gte('created_at', turnoActual.fecha_apertura);
+
+            // Compatibilidad si todavía no existen las columnas nuevas
+            if (respuesta.error) {
+                respuesta = await supabaseClient.from('ventas')
+                    .select('total, estado')
+                    .gte('created_at', turnoActual.fecha_apertura);
+            }
+            if (respuesta.error) {
+                respuesta = await supabaseClient.from('ventas')
+                    .select('total')
+                    .gte('created_at', turnoActual.fecha_apertura);
+            }
+        } catch (err) {
+            respuesta = { data: [] };
         }
 
         // Solo sumamos las ventas válidas y, para el efectivo, las cobradas en efectivo
@@ -951,6 +1012,24 @@ document.addEventListener('DOMContentLoaded', () => {
     async function confirmarAbrirCaja() {
         const monto = numeroEscrito(document.getElementById('cajaMonto').value);
 
+        // Sin conexión: la caja se abre en local y se sincroniza al volver internet
+        if (!navigator.onLine) {
+            turnoActual = {
+                id: 'local-' + Date.now(),
+                usuario: nombreUsuario(),
+                monto_inicial: monto,
+                estado: 'ABIERTO',
+                fecha_apertura: new Date().toISOString(),
+                local: true
+            };
+
+            localStorage.setItem('smartpos_turno_local', JSON.stringify(turnoActual));
+            pintarEstadoCaja(true);
+            cerrarModalCaja();
+            mostrarNotificacion('Caja abierta sin conexión. Se sincronizará al volver internet.', 'success');
+            return;
+        }
+
         const { error } = await supabaseClient.from('turnos').insert([{
             usuario: nombreUsuario(), monto_inicial: monto, estado: 'ABIERTO'
         }]);
@@ -966,6 +1045,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function confirmarCerrarCaja(montoSistema) {
         const contado = numeroEscrito(document.getElementById('cajaMonto').value);
+
+        if (turnoActual && turnoActual.local) {
+            localStorage.removeItem('smartpos_turno_local');
+            turnoActual = null;
+            cerrarModalCaja();
+            pintarEstadoCaja(false);
+            mostrarNotificacion('Caja cerrada sin conexión', 'success');
+            return;
+        }
         const diferencia = contado - montoSistema;
 
         const { error } = await supabaseClient.from('turnos').update({
