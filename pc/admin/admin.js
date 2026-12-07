@@ -316,11 +316,14 @@ async function cargarDashboard() {
                 .map(p => {
                     const fecha = new Date(p.fecha_vencimiento + 'T00:00:00');
                     const dias = Math.ceil((fecha - hoy) / 86400000);
-                    const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} d` : (dias === 0 ? 'vence hoy' : `en ${dias} d`);
+                    const fechaTexto = fecha.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                    const texto = dias < 0
+                        ? `vencido hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`
+                        : (dias === 0 ? 'vence hoy' : (dias === 1 ? 'vence mañana' : `en ${dias} días`));
                     const color = dias < 0 ? 'color:#dc2626;' : '';
 
                     return `<div class="bo-lista-item clickable" onclick="abrirVencimiento(${p.id})">
-                        <span>${escapar(p.nombre)}</span><b style="${color}">${p.fecha_vencimiento} · ${texto}</b>
+                        <span>${escapar(p.nombre)}</span><b style="${color}">${fechaTexto} · ${texto}</b>
                     </div>`;
                 }).join('')
             : '<p class="empty">Sin vencimientos próximos</p>';
@@ -622,30 +625,46 @@ window.abrirCompra = async function (id) {
 };
 
 let vencimientoId = null;
+let vencimientoStock = 0;
+let vencimientoNombre = '';
 
 window.abrirVencimiento = async function (id) {
     try {
         const { data: producto, error } = await supabaseClient
             .from('productos')
-            .select('id,nombre,stock,fecha_vencimiento')
+            .select('id,nombre,stock,fecha_vencimiento, unidades_medida(abreviatura,nombre)')
             .eq('id', id)
             .single();
 
         if (error || !producto) return alerta('Producto no encontrado');
 
         vencimientoId = id;
+        vencimientoStock = Number(producto.stock || 0);
+        vencimientoNombre = producto.nombre;
 
         const fecha = new Date(producto.fecha_vencimiento + 'T00:00:00');
         const hoy = new Date();
         hoy.setHours(0, 0, 0, 0);
         const dias = Math.ceil((fecha - hoy) / 86400000);
-        const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} días` : (dias === 0 ? 'vence hoy' : `vence en ${dias} días`);
+        const fechaTexto = fecha.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const texto = dias < 0
+            ? `vencido hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`
+            : (dias === 0 ? 'vence hoy' : (dias === 1 ? 'vence mañana' : `en ${dias} días`));
+
+        const presentacion = producto.unidades_medida
+            ? `${producto.unidades_medida.abreviatura} - ${producto.unidades_medida.nombre}`
+            : 'Unidad';
 
         $('boVencimientoInfo').innerHTML = `
             <b>${escapar(producto.nombre)}</b><br>
-            Vence: ${producto.fecha_vencimiento} (${texto})<br>
-            Stock actual: <b>${producto.stock}</b>
+            Vence: ${fechaTexto} (${texto})<br>
+            Presentación: ${escapar(presentacion)}<br>
+            Stock actual: <b>${vencimientoStock}</b>
         `;
+
+        $('boVencCantidad').max = vencimientoStock;
+        $('boVencCantidad').value = vencimientoStock;
+        $('boVencLote').value = '';
 
         $('boModalVencimiento').classList.remove('hidden');
     } catch (err) {
@@ -653,25 +672,67 @@ window.abrirVencimiento = async function (id) {
     }
 };
 
-window.retirarVencido = async function (ocultar) {
+window.retirarVencido = async function (todoYOcultar) {
     if (!vencimientoId) return;
 
-    if (!window.confirm(`¿Retirar el stock${ocultar ? ' y ocultar el producto' : ''}?`)) return;
+    const lote = $('boVencLote').value.trim();
+    const cantidad = todoYOcultar
+        ? vencimientoStock
+        : parseInt($('boVencCantidad').value) || 0;
+
+    if (cantidad <= 0) return alerta('Escribe una cantidad válida');
+    if (cantidad > vencimientoStock) return alerta('No puedes retirar más que el stock actual');
+
+    const mensaje = todoYOcultar
+        ? `¿Retirar las ${vencimientoStock} unidades y ocultar el producto?`
+        : `¿Retirar ${cantidad} unidades?`;
+
+    if (!window.confirm(mensaje)) return;
 
     try {
-        const { error } = await supabaseClient.rpc('retirar_vencido', {
+        const { error } = await supabaseClient.rpc('retirar_vencido_parcial', {
             p_producto_id: vencimientoId,
-            p_ocultar: !!ocultar
+            p_cantidad: cantidad,
+            p_lote: lote || null,
+            p_ocultar: !!todoYOcultar
         });
 
         if (error) throw error;
 
         cerrarModal('boModalVencimiento');
         vencimientoId = null;
-        alerta('Producto retirado del inventario', 'ok');
+        alerta('Retiro registrado', 'ok');
         cargarDashboard();
     } catch (err) {
         alerta('No se pudo retirar: ' + (err.message || 'error'));
+    }
+};
+
+window.reponerVencido = async function () {
+    if (!vencimientoId) return;
+
+    const lote = $('boVencLote').value.trim();
+    const cantidad = parseInt($('boVencCantidad').value) || 0;
+
+    if (cantidad <= 0) return alerta('Escribe una cantidad válida');
+
+    if (!window.confirm(`¿Reponer ${cantidad} unidades?`)) return;
+
+    try {
+        const { error } = await supabaseClient.rpc('reponer_producto', {
+            p_producto_id: vencimientoId,
+            p_cantidad: cantidad,
+            p_lote: lote || null
+        });
+
+        if (error) throw error;
+
+        cerrarModal('boModalVencimiento');
+        vencimientoId = null;
+        alerta('Stock repuesto', 'ok');
+        cargarDashboard();
+    } catch (err) {
+        alerta('No se pudo reponer: ' + (err.message || 'error'));
     }
 };
 

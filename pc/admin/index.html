@@ -6,7 +6,7 @@
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208l">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208n">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -420,9 +420,21 @@
             <h2>Producto por vencer</h2>
             <div id="boVencimientoInfo" class="bo-ayuda"></div>
 
+            <div class="form-grid">
+                <div class="form-field">
+                    <label>Cantidad</label>
+                    <input type="number" id="boVencCantidad" min="1" step="1">
+                </div>
+                <div class="form-field">
+                    <label>Lote / caja / presentación</label>
+                    <input type="text" id="boVencLote" placeholder="Ej: Lote A, caja 3">
+                </div>
+            </div>
+
             <div class="modal-actions" style="flex-wrap: wrap; justify-content: flex-start;">
-                <button class="btn btn-danger" onclick="retirarVencido(false)">🗑️ Retirar stock</button>
-                <button class="btn btn-danger" onclick="retirarVencido(true)">🚫 Retirar y ocultar</button>
+                <button class="btn btn-danger" onclick="retirarVencido(false)">🗑️ Retirar cantidad</button>
+                <button class="btn btn-danger" onclick="retirarVencido(true)">🚫 Retirar todo y ocultar</button>
+                <button class="btn btn-success" onclick="reponerVencido()">➕ Reponer</button>
                 <button class="btn btn-secondary" onclick="cerrarModal('boModalVencimiento')">Cancelar</button>
             </div>
         </div>
@@ -590,7 +602,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208l"></script>
-    <script src="admin.js?v=20261208l"></script>
+    <script src="../js/db.js?v=20261208n"></script>
+    <script src="admin.js?v=20261208n"></script>
 </body>
 </html>

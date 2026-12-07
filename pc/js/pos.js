@@ -2863,9 +2863,12 @@ document.addEventListener('DOMContentLoaded', () => {
             ? porVencer.map(p => {
                 const fecha = new Date(p.fecha_vencimiento + 'T00:00:00');
                 const dias = Math.ceil((fecha - hoy) / 86400000);
-                const texto = dias < 0 ? `vencido hace ${Math.abs(dias)} d` : (dias === 0 ? 'vence hoy' : `en ${dias} d`);
+                const fechaTexto = fecha.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                const texto = dias < 0
+                    ? `vencido hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`
+                    : (dias === 0 ? 'vence hoy' : (dias === 1 ? 'vence mañana' : `en ${dias} días`));
 
-                return `<div class="aviso-item ${dias < 0 ? 'vencido' : ''}"><span>${escaparTexto(p.nombre)}</span><b>${p.fecha_vencimiento} · ${texto}</b></div>`;
+                return `<div class="aviso-item ${dias < 0 ? 'vencido' : ''}"><span>${escaparTexto(p.nombre)}</span><b>${fechaTexto} · ${texto}</b></div>`;
             }).join('')
             : '<p class="empty">Sin vencimientos próximos</p>';
 

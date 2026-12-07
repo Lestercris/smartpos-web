@@ -1,7 +1,7 @@
 // SmartPOS · Service Worker (modo offline)
 // Cambia CACHE cuando cambies archivos del shell para forzar la actualización.
 
-const CACHE = 'smartpos-20261208l';
+const CACHE = 'smartpos-20261208n';
 
 const SHELL = [
     './',
