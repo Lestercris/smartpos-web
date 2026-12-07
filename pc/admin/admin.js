@@ -696,7 +696,7 @@ window.retirarVencido = async function (todoYOcultar) {
         ? `¿Retirar las ${vencimientoStock} unidades y ocultar el producto?`
         : `¿Retirar ${cantidad} unidades?`;
 
-    if (!window.confirm(mensaje)) return;
+    if (!(await confirmarBo(mensaje, todoYOcultar ? 'Retirar y ocultar' : 'Retirar'))) return;
 
     try {
         const { error } = await supabaseClient.rpc('retirar_vencido_parcial', {
@@ -729,7 +729,7 @@ window.reponerVencido = async function () {
 
     if (cantidad <= 0) return alerta('Escribe una cantidad válida');
 
-    if (!window.confirm(`¿Reponer ${cantidad} unidades?`)) return;
+    if (!(await confirmarBo(`¿Reponer ${cantidad} unidades?`, 'Reponer'))) return;
 
     try {
         const { error } = await supabaseClient.rpc('reponer_producto', {
@@ -747,6 +747,26 @@ window.reponerVencido = async function () {
     } catch (err) {
         alerta('No se pudo reponer: ' + (err.message || 'error'));
     }
+};
+
+let resolverBoConfirm = null;
+
+function confirmarBo(mensaje, boton = 'Aceptar', titulo = '¿Seguro?') {
+    return new Promise((resolver) => {
+        resolverBoConfirm = resolver;
+        $('boConfirmTitulo').textContent = titulo;
+        $('boConfirmMensaje').textContent = mensaje;
+        $('boConfirmAceptar').textContent = boton;
+        $('boModalConfirmar').classList.remove('hidden');
+    });
+}
+
+window.cerrarBoConfirmar = function (valor) {
+    $('boModalConfirmar').classList.add('hidden');
+
+    const resolver = resolverBoConfirm;
+    resolverBoConfirm = null;
+    if (resolver) resolver(!!valor);
 };
 
 window.abrirCrearUsuario = function () {
@@ -844,7 +864,7 @@ window.cambiarBloqueo = async function (id) {
     if (perfilActual && perfilActual.id === id) return alerta('No puedes bloquearte a ti mismo');
 
     const accion = usuario.bloqueado ? 'desbloquear' : 'bloquear';
-    if (!window.confirm(`¿Seguro que quieres ${accion} a ${usuario.nombre || usuario.email}?`)) return;
+    if (!(await confirmarBo(`¿Seguro que quieres ${accion} a ${usuario.nombre || usuario.email}?`, accion === 'bloquear' ? 'Bloquear' : 'Desbloquear'))) return;
 
     try {
         const { error } = await supabaseClient.rpc('admin_bloquear_usuario', {

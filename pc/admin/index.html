@@ -6,7 +6,7 @@
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208p">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208q">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -440,6 +440,19 @@
         </div>
     </div>
 
+    <!-- CONFIRMACIÓN DEL BACKOFFICE -->
+    <div class="modal-overlay hidden" id="boModalConfirmar">
+        <div class="modal-box confirm-box" style="max-width: 420px;">
+            <div class="confirm-icono">⚠️</div>
+            <h2 id="boConfirmTitulo">¿Seguro?</h2>
+            <p id="boConfirmMensaje" class="confirm-mensaje"></p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="cerrarBoConfirmar(false)">Cancelar</button>
+                <button class="btn btn-danger" id="boConfirmAceptar" onclick="cerrarBoConfirmar(true)">Aceptar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL CREAR USUARIO -->
     <div class="modal-overlay hidden" id="boModalCrear">
         <div class="modal-box" style="max-width: 480px;">
@@ -602,7 +615,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208p"></script>
-    <script src="admin.js?v=20261208p"></script>
+    <script src="../js/db.js?v=20261208q"></script>
+    <script src="admin.js?v=20261208q"></script>
 </body>
 </html>
