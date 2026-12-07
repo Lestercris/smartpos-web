@@ -1284,3 +1284,50 @@ body.solo-lectura .admin-actions .btn:not(.btn-danger) {
 }
 .totals-panel .total-row span:first-child { color: #64748b; }
 .totals-panel .total-row span:last-child { text-align: right; }
+/* ================= SOLICITUDES Y AVISOS ================= */
+.badge-num {
+    display: inline-block;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 6px;
+    margin-left: 3px;
+}
+.badge-num.hidden { display: none; }
+
+.sol-ayuda { font-size: 13px; color: #64748b; margin-bottom: 16px; line-height: 1.5; }
+.sol-titulo { margin: 20px 0 10px; font-size: 1rem; }
+.sol-lista { display: flex; flex-direction: column; gap: 10px; max-height: 42vh; overflow-y: auto; }
+.sol-card {
+    border: 1px solid #e5e7eb;
+    border-left: 4px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px;
+    background: #f9fafb;
+}
+.sol-card.pendiente { border-left-color: #f59e0b; }
+.sol-card.atendida { border-left-color: #10b981; }
+.sol-card.rechazada { border-left-color: #ef4444; }
+.sol-cab { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: #64748b; flex-wrap: wrap; }
+.sol-msg { font-size: 14px; color: #0f172a; margin: 7px 0; }
+.sol-resp {
+    font-size: 13px;
+    color: #1e3a8a;
+    background: #eef2ff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+}
+.sol-acciones { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: flex-start; }
+.sol-acciones textarea {
+    flex: 1;
+    min-width: 170px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    resize: vertical;
+}

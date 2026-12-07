@@ -31,6 +31,9 @@ document.addEventListener('DOMContentLoaded', () => {
             Offline.iniciar();
             cargarCatalogoOffline();
         }
+
+        cargarSolicitudes();
+        iniciarSolicitudesRealtime();
     }
 
     // Los datos se cargan cuando hay sesión iniciada (o modo sin conexión con usuario recordado)
@@ -2108,6 +2111,187 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion(String(err.message || 'No se pudo cambiar la contraseña'), 'error');
         }
     };
+
+    // ==================== SOLICITUDES / AVISOS ====================
+    let solicitudes = [];
+
+    function esAdminSolicitudes() {
+        return !!(window.usuarioActual && ['SUPER_ADMIN', 'ADMIN'].includes(window.usuarioActual.rol));
+    }
+
+    function actualizarBadgeSolicitudes() {
+        const badge = document.getElementById('solicitudesBadge');
+        if (!badge) return;
+
+        const pendientes = solicitudes.filter(s => s.estado === 'PENDIENTE').length;
+        badge.textContent = pendientes;
+        badge.classList.toggle('hidden', pendientes === 0);
+    }
+
+    async function cargarSolicitudes() {
+        if (!window.usuarioActual) return;
+
+        try {
+            let consulta = supabaseClient
+                .from('solicitudes')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .limit(40);
+
+            if (!esAdminSolicitudes()) {
+                consulta = consulta.eq('creada_por', window.usuarioActual.id);
+            }
+
+            const { data, error } = await consulta;
+            if (error) throw error;
+
+            solicitudes = data || [];
+            renderSolicitudes();
+            actualizarBadgeSolicitudes();
+        } catch (err) {
+            /* la tabla de solicitudes puede no existir todavía */
+        }
+    }
+
+    function renderSolicitudes() {
+        const contenedor = document.getElementById('solicitudesLista');
+        if (!contenedor) return;
+
+        const tipos = { DEVOLUCION: 'Devolución', ANULACION: 'Anulación', OTRO: 'Otro' };
+        const estados = { PENDIENTE: 'Pendiente', ATENDIDA: 'Atendida', RECHAZADA: 'Rechazada' };
+
+        if (!solicitudes.length) {
+            contenedor.innerHTML = '<p class="empty">Sin solicitudes</p>';
+            return;
+        }
+
+        contenedor.innerHTML = solicitudes.map(solicitud => {
+            const clase = String(solicitud.estado || '').toLowerCase();
+            const ticket = solicitud.venta_id ? ` · Ticket #${String(solicitud.venta_id).padStart(6, '0')}` : '';
+            const respuesta = solicitud.respuesta
+                ? `<div class="sol-resp">${escaparTexto(solicitud.respuesta)}<br><small>— ${escaparTexto(solicitud.atendida_por || '')}</small></div>`
+                : '';
+
+            const acciones = esAdminSolicitudes() && solicitud.estado === 'PENDIENTE'
+                ? `<div class="sol-acciones">
+                        <textarea id="solResp-${solicitud.id}" rows="1" placeholder="Respuesta para el cajero..."></textarea>
+                        <button class="btn btn-success btn-sm" onclick="responderSolicitud(${solicitud.id}, 'ATENDIDA')">Atender</button>
+                        <button class="btn btn-danger btn-sm" onclick="responderSolicitud(${solicitud.id}, 'RECHAZADA')">Rechazar</button>
+                        ${solicitud.venta_id ? `<button class="btn btn-secondary btn-sm" onclick="verTicketSolicitud(${solicitud.id})">Ver ticket</button>` : ''}
+                   </div>`
+                : '';
+
+            return `<div class="sol-card ${clase}">
+                <div class="sol-cab">
+                    <b>${tipos[solicitud.tipo] || solicitud.tipo}${ticket}</b>
+                    <span>${new Date(solicitud.created_at).toLocaleString()}</span>
+                </div>
+                <p class="sol-msg">${escaparTexto(solicitud.motivo || '')}</p>
+                <div class="sol-cab">
+                    <span>De: ${escaparTexto(solicitud.creada_por_nombre || '-')}</span>
+                    <span>${estados[solicitud.estado] || solicitud.estado}</span>
+                </div>
+                ${respuesta}
+                ${acciones}
+            </div>`;
+        }).join('');
+    }
+
+    window.abrirSolicitudes = function () {
+        document.getElementById('modalSolicitudes').classList.remove('hidden');
+        cargarSolicitudes();
+    };
+
+    window.cerrarModalSolicitudes = function () {
+        document.getElementById('modalSolicitudes').classList.add('hidden');
+    };
+
+    window.enviarSolicitud = async function () {
+        if (!window.usuarioActual) return;
+
+        const tipo = document.getElementById('solTipo').value;
+        const mensaje = document.getElementById('solMensaje').value.trim();
+        const ticket = document.getElementById('solTicket').value.trim();
+
+        if (!mensaje) return mostrarNotificacion('Escribe qué necesitas', 'error');
+
+        const numeros = ticket.replace(/[^0-9]/g, '');
+        const ventaId = numeros ? parseInt(numeros) : null;
+
+        try {
+            const { error } = await supabaseClient.from('solicitudes').insert([{
+                tipo,
+                venta_id: ventaId,
+                motivo: mensaje,
+                creada_por: window.usuarioActual.id,
+                creada_por_nombre: nombreUsuario()
+            }]);
+
+            if (error) throw error;
+
+            document.getElementById('solMensaje').value = '';
+            document.getElementById('solTicket').value = '';
+            mostrarNotificacion('Solicitud enviada al administrador', 'success');
+            cargarSolicitudes();
+        } catch (err) {
+            mostrarNotificacion('No se pudo enviar. ' + mensajeError(err), 'error');
+        }
+    };
+
+    window.responderSolicitud = async function (id, estado) {
+        const campo = document.getElementById('solResp-' + id);
+        const respuesta = campo ? campo.value.trim() : '';
+
+        try {
+            const { error } = await supabaseClient
+                .from('solicitudes')
+                .update({
+                    estado,
+                    respuesta: respuesta || (estado === 'ATENDIDA' ? 'Autorizado' : 'No autorizado'),
+                    atendida_por: nombreUsuario(),
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', id);
+
+            if (error) throw error;
+
+            mostrarNotificacion(estado === 'ATENDIDA' ? 'Solicitud atendida' : 'Solicitud rechazada', 'success');
+            cargarSolicitudes();
+        } catch (err) {
+            mostrarNotificacion('No se pudo responder. ' + mensajeError(err), 'error');
+        }
+    };
+
+    window.verTicketSolicitud = function (id) {
+        const solicitud = solicitudes.find(s => s.id === id);
+        if (!solicitud || !solicitud.venta_id) return;
+
+        cerrarModalSolicitudes();
+        abrirAdmin();
+        cambiarTab('tab-comprobantes');
+
+        const input = document.getElementById('searchTicket');
+        if (input) {
+            input.value = 'T-' + String(solicitud.venta_id).padStart(6, '0');
+            buscarComprobante();
+        }
+    };
+
+    function iniciarSolicitudesRealtime() {
+        if (!window.usuarioActual) return;
+
+        supabaseClient
+            .channel('solicitudes-rt')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes' }, (payload) => {
+                cargarSolicitudes();
+
+                if (esAdminSolicitudes() && payload.eventType === 'INSERT' &&
+                    payload.new && payload.new.creada_por !== window.usuarioActual.id) {
+                    mostrarNotificacion('🔔 ' + (payload.new.creada_por_nombre || 'Un usuario') + ': ' + (payload.new.motivo || 'nueva solicitud'), 'success');
+                }
+            })
+            .subscribe();
+    }
 
     // ==================== CLIENTES EN LA VENTA ====================
     function llenarSelectClientesVenta() {

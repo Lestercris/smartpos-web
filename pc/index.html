@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207q">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207q">
+    <link rel="stylesheet" href="css/styles.css?v=20261207s">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207s">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -37,6 +37,7 @@
             <button id="btnCaja" class="btn btn-success" onclick="abrirModalAbrirCaja()">🟢 Abrir Caja</button>
             <button class="btn btn-primary" data-solo-admin onclick="abrirAdmin()">⚙️ Administración</button>
             <a class="btn btn-secondary" data-super-admin href="admin/" style="display:none;">🛡️ Backoffice</a>
+            <button class="btn btn-secondary btn-avisos" id="btnSolicitudes" onclick="abrirSolicitudes()">🔔 Avisos <span id="solicitudesBadge" class="badge-num hidden">0</span></button>
             <div id="offline-badge" class="status offline hidden"></div>
             <div id="connection-status" class="status disconnected">Desconectado</div>
             <div id="usuario-chip" class="usuario-chip hidden">
@@ -510,6 +511,45 @@
             </div>
         </div>
 
+        <!-- MODAL DE SOLICITUDES -->
+        <div class="modal-overlay hidden" id="modalSolicitudes">
+            <div class="modal-box" style="max-width: 680px;">
+                <h2>Solicitudes y avisos</h2>
+                <p class="sol-ayuda">¿Necesitas una devolución, una anulación o algo que no puedes hacer? Pídelo aquí: el administrador lo recibe al momento y te responde.</p>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Tipo</label>
+                        <select id="solTipo">
+                            <option value="DEVOLUCION">Devolución</option>
+                            <option value="ANULACION">Anulación</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Ticket (opcional)</label>
+                        <input type="text" id="solTicket" placeholder="Ej: T-000041">
+                    </div>
+                </div>
+
+                <div class="form-field mb-20">
+                    <label>Mensaje</label>
+                    <textarea id="solMensaje" rows="2" placeholder="Ej: el cliente quiere devolver 2 botellas"></textarea>
+                </div>
+
+                <div class="modal-actions" style="justify-content: flex-start; margin-top: 0;">
+                    <button class="btn btn-primary" onclick="enviarSolicitud()">Enviar solicitud</button>
+                </div>
+
+                <h3 class="sol-titulo">Historial</h3>
+                <div id="solicitudesLista" class="sol-lista"><p class="empty">Sin solicitudes</p></div>
+
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="cerrarModalSolicitudes()">Cerrar</button>
+                </div>
+            </div>
+        </div>
+
         <!-- MODAL DE CAJA -->
         <div class="modal-overlay hidden" id="modalCaja">
             <div class="modal-box">
@@ -723,12 +763,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207q"></script>
-    <script src="js/auth.js?v=20261207q"></script>
-    <script src="js/offline.js?v=20261207q"></script>
-    <script src="js/pos.js?v=20261207q"></script>
-    <script src="js/realtime.js?v=20261207q"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207q"></script>
-    <script src="js/ventas.js?v=20261207q"></script>
+    <script src="js/db.js?v=20261207s"></script>
+    <script src="js/auth.js?v=20261207s"></script>
+    <script src="js/offline.js?v=20261207s"></script>
+    <script src="js/pos.js?v=20261207s"></script>
+    <script src="js/realtime.js?v=20261207s"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207s"></script>
+    <script src="js/ventas.js?v=20261207s"></script>
 </body>
 </html>

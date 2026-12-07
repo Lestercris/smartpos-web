@@ -107,6 +107,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 20. `sql/020_crear_usuarios.sql` — roles ampliados (gerente/invitado) y creación de usuarios desde el backoffice.
 21. `sql/021_auditoria_bloqueo.sql` — último acceso, bloqueo real, historial de cambios y duplicar usuarios.
 22. `sql/022_turnos_permisos.sql` — permisos de la tabla turnos (abrir/cerrar caja).
+23. `sql/023_solicitudes.sql` — avisos y solicitudes de autorización entre cajero y administrador.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 
