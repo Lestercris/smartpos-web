@@ -1331,3 +1331,4 @@ body.solo-lectura .admin-actions .btn:not(.btn-danger) {
     font-size: 13px;
     resize: vertical;
 }
+.sol-card.ejecutada { border-left-color: #0ea5e9; }

@@ -2124,6 +2124,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ==================== SOLICITUDES / AVISOS ====================
     let solicitudes = [];
+    let autorizacionActual = null;
+
+    function autorizacionValida(tipo) {
+        return !!(autorizacionActual &&
+            autorizacionActual.estado === 'ATENDIDA' &&
+            autorizacionActual.tipo === tipo &&
+            comprobanteActual &&
+            String(autorizacionActual.venta_id) === String(comprobanteActual.id));
+    }
+
+    async function finalizarAutorizacion() {
+        if (!autorizacionActual) return;
+
+        const id = autorizacionActual.id;
+        autorizacionActual = null;
+
+        try {
+            await supabaseClient.rpc('marcar_solicitud_ejecutada', { p_id: id });
+        } catch (err) { /* opcional */ }
+
+        cargarSolicitudes();
+
+        if (!esAdminSolicitudes()) {
+            cerrarAdmin();
+        }
+    }
 
     function esAdminSolicitudes() {
         return !!(window.usuarioActual && ['SUPER_ADMIN', 'ADMIN'].includes(window.usuarioActual.rol));
@@ -2168,7 +2194,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!contenedor) return;
 
         const tipos = { DEVOLUCION: 'Devolución', ANULACION: 'Anulación', OTRO: 'Otro' };
-        const estados = { PENDIENTE: 'Pendiente', ATENDIDA: 'Atendida', RECHAZADA: 'Rechazada' };
+        const estados = { PENDIENTE: 'Pendiente', ATENDIDA: 'Atendida', RECHAZADA: 'Rechazada', EJECUTADA: 'Ejecutada' };
 
         if (!solicitudes.length) {
             contenedor.innerHTML = '<p class="empty">Sin solicitudes</p>';
@@ -2191,6 +2217,19 @@ document.addEventListener('DOMContentLoaded', () => {
                    </div>`
                 : '';
 
+            const puedeEjecutar = !esAdminSolicitudes() &&
+                solicitud.estado === 'ATENDIDA' &&
+                solicitud.venta_id &&
+                (solicitud.tipo === 'DEVOLUCION' || solicitud.tipo === 'ANULACION');
+
+            const botonEjecutar = puedeEjecutar
+                ? `<div class="sol-acciones">
+                        <button class="btn btn-success btn-sm" onclick="ejecutarSolicitud(${solicitud.id})">
+                            ${solicitud.tipo === 'DEVOLUCION' ? 'Ejecutar devolución' : 'Ejecutar anulación'}
+                        </button>
+                   </div>`
+                : '';
+
             return `<div class="sol-card ${clase}">
                 <div class="sol-cab">
                     <b>${tipos[solicitud.tipo] || solicitud.tipo}${ticket}</b>
@@ -2203,6 +2242,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 ${respuesta}
                 ${acciones}
+                ${botonEjecutar}
             </div>`;
         }).join('');
     }
@@ -2285,6 +2325,25 @@ document.addEventListener('DOMContentLoaded', () => {
             input.value = 'T-' + String(solicitud.venta_id).padStart(6, '0');
             buscarComprobante();
         }
+    };
+
+    window.ejecutarSolicitud = function (id) {
+        const solicitud = solicitudes.find(s => s.id === id);
+        if (!solicitud || !solicitud.venta_id) return;
+
+        autorizacionActual = solicitud;
+        cerrarModalSolicitudes();
+
+        abrirAdmin();
+        cambiarTab('tab-comprobantes');
+
+        const input = document.getElementById('searchTicket');
+        if (input) {
+            input.value = 'T-' + String(solicitud.venta_id).padStart(6, '0');
+            buscarComprobante();
+        }
+
+        mostrarNotificacion('Autorización abierta: pulsa "Devolver productos" o "Anular"', 'success');
     };
 
     function iniciarSolicitudesRealtime() {
@@ -2847,7 +2906,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- MODAL DE DEVOLUCIÓN ---
     window.abrirModalDevolucion = function() {
         if (!comprobanteActual) return;
-        
+
+        if (!esAdminSolicitudes() && !autorizacionValida('DEVOLUCION')) {
+            return mostrarNotificacion('Necesitas autorización del administrador para devolver', 'error');
+        }
+
         const devolvibles = comprobanteActual.detalles.filter(d => d.permite_devolucion !== false && d.cantidad_disponible > 0);
         const bloqueados = comprobanteActual.detalles.filter(d => d.permite_devolucion === false);
 
@@ -2953,6 +3016,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     await buscarComprobante();
                 }
             }
+
+            await finalizarAutorizacion();
         } catch (err) {
             mostrarNotificacion('No se pudo devolver. ' + mensajeError(err), 'error');
         }
@@ -2961,6 +3026,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- ANULAR VENTA COMPLETA ---
     window.anularVentaCompleta = async function() {
         if (!comprobanteActual) return;
+
+        if (!esAdminSolicitudes() && !autorizacionValida('ANULACION')) {
+            return mostrarNotificacion('Necesitas autorización del administrador para anular', 'error');
+        }
+
         const confirmado = await abrirConfirmacion({
             titulo: 'Anular venta',
             mensaje: 'Los productos volverán al inventario y la venta quedará sin efecto.',
@@ -2981,6 +3051,7 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion('Venta anulada. Los productos volvieron al inventario.', 'success');
             buscarComprobante();
             cargarProductosAdmin();
+            await finalizarAutorizacion();
         } catch (err) {
             mostrarNotificacion('No se pudo anular. ' + mensajeError(err), 'error');
         }
