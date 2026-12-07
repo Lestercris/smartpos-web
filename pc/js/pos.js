@@ -2125,7 +2125,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==================== SOLICITUDES / AVISOS ====================
     let solicitudes = [];
     let solicitudItems = [];
+    let solicitudTicketId = null;
+    let solicitudCantidades = {};
     let autorizacionActual = null;
+
+    window.guardarCantidadSolicitud = function (productoId, valor) {
+        solicitudCantidades[productoId] = valor;
+    };
 
     function autorizacionValida(tipo) {
         return !!(autorizacionActual &&
@@ -2259,6 +2265,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const preview = document.getElementById('solTicketPreview');
         if (preview) preview.innerHTML = '';
         solicitudItems = [];
+        solicitudTicketId = null;
+        solicitudCantidades = {};
 
         document.getElementById('modalSolicitudes').classList.remove('hidden');
         cargarSolicitudes();
@@ -2278,12 +2286,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!numeros) {
             contenedor.innerHTML = '';
             solicitudItems = [];
+            solicitudTicketId = null;
             return;
         }
 
         if (document.getElementById('solTipo').value === 'OTRO') {
             contenedor.innerHTML = '';
             solicitudItems = [];
+            solicitudTicketId = null;
             return;
         }
 
@@ -2322,7 +2332,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 };
             });
 
+            const idTicket = parseInt(numeros);
+            if (String(solicitudTicketId) !== String(idTicket)) solicitudCantidades = {};
+
             solicitudItems = filas;
+            solicitudTicketId = idTicket;
 
             if (!filas.length) {
                 contenedor.innerHTML = '<p class="empty">Este ticket no tiene productos</p>';
@@ -2336,11 +2350,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 <tbody>${filas.map(f => `<tr>
                     <td>${escaparTexto(f.nombre)}${f.permite ? '' : ' <small>(no devolvible)</small>'}</td>
                     <td>${f.vendidas}</td>
-                    <td>${f.devuleta}</td>
+                    <td>${f.devuelta}</td>
                     <td>${esAnulacion
                         ? `<b>${f.vendidas}</b>`
                         : (f.permite && f.disponible > 0
-                            ? `<input type="number" class="sol-qty" data-id="${f.producto_id}" data-max="${f.disponible}" min="0" max="${f.disponible}" value="0">`
+                            ? `<input type="number" class="sol-qty" data-id="${f.producto_id}" data-max="${f.disponible}" min="0" max="${f.disponible}" value="${solicitudCantidades[f.producto_id] || ''}" placeholder="0" oninput="guardarCantidadSolicitud('${f.producto_id}', this.value)">`
                             : '<span style="color:#94a3b8;">—</span>')}</td>
                 </tr>`).join('')}</tbody>
             </table>
@@ -2350,6 +2364,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             contenedor.innerHTML = '<p class="empty">Ticket no encontrado</p>';
             solicitudItems = [];
+            solicitudTicketId = null;
         }
     };
     window.enviarSolicitud = async function () {
@@ -2369,7 +2384,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (tipo !== 'OTRO') {
-            await cargarTicketSolicitud();
+            const previewListo = document.querySelector('#solTicketPreview table') &&
+                String(solicitudTicketId) === String(ventaId);
+
+            if (!previewListo) {
+                await cargarTicketSolicitud();
+            }
         }
 
         let items = [];
@@ -2416,6 +2436,8 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('solTicket').value = '';
             document.getElementById('solTicketPreview').innerHTML = '';
             solicitudItems = [];
+            solicitudTicketId = null;
+            solicitudCantidades = {};
 
             mostrarNotificacion('Solicitud enviada al administrador', 'success');
             cargarSolicitudes();
