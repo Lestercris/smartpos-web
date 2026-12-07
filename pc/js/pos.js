@@ -1271,13 +1271,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 imagen_url = urlData.publicUrl;
             }
             
-            const { error } = await supabaseClient.from('productos').insert([{ 
-                codigo, nombre, precio: pVenta, precio_compra: pCompra, 
-                stock, stock_minimo: stockMin, proveedor_id, categoria_id, 
+            const datosProducto = {
+                codigo, nombre, precio: pVenta, precio_compra: pCompra,
+                stock, stock_minimo: stockMin, proveedor_id, categoria_id,
                 subcategoria_id, unidad_medida_id, ubicacion_id, imagen_url,
-                aplica_iva, permite_devolucion
-            }]);
-            
+                aplica_iva
+            };
+
+            let { error } = await supabaseClient.from('productos').insert([{ ...datosProducto, permite_devolucion }]);
+
+            // Compatibilidad si aún no se ejecutó el SQL de la columna permite_devolucion
+            if (error && /permite_devolucion/i.test(String(error.message || ''))) {
+                const reintento = await supabaseClient.from('productos').insert([datosProducto]);
+                error = reintento.error;
+            }
+
             if (error) throw error;
             mostrarNotificacion('Producto añadido', 'success'); 
             limpiarFormularios(); 
@@ -1508,6 +1516,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 ({ error } = await supabaseClient.from('productos').insert([datos]));
             } else {
                 ({ error } = await supabaseClient.from('productos').update(datos).eq('id', productoEditando.id));
+            }
+
+            // Compatibilidad si aún no existe la columna permite_devolucion
+            if (error && /permite_devolucion/i.test(String(error.message || ''))) {
+                const { permite_devolucion, ...sinCampo } = datos;
+                if (modoDuplicar) {
+                    ({ error } = await supabaseClient.from('productos').insert([sinCampo]));
+                } else {
+                    ({ error } = await supabaseClient.from('productos').update(sinCampo).eq('id', productoEditando.id));
+                }
             }
 
             if (error) throw error;
@@ -2279,13 +2297,13 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion('Buscando...', 'success');
             
             // Hacemos una sola consulta trayendo la venta, sus productos y sus devoluciones
-            const { data: venta, error: ventaError } = await supabaseClient
+            const consultar = (camposProducto) => supabaseClient
                 .from('ventas')
                 .select(`
                     *,
                     venta_detalles (
                         *,
-                        productos (nombre, aplica_iva, permite_devolucion)
+                        productos (${camposProducto})
                     ),
                     devoluciones (
                         devolucion_detalles (
@@ -2296,6 +2314,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 `)
                 .eq('id', parseInt(idLimpio))
                 .single();
+
+            const respuesta = await consultar('nombre, aplica_iva, permite_devolucion');
+            let venta = respuesta.data;
+            let ventaError = respuesta.error;
+
+            // Compatibilidad: si aún no existe la columna permite_devolucion, se consulta sin ella
+            if (ventaError && /permite_devolucion/i.test(String(ventaError.message || ''))) {
+                const alternativa = await consultar('nombre, aplica_iva');
+                venta = alternativa.data;
+                ventaError = alternativa.error;
+            }
 
             if (ventaError || !venta) throw new Error('Ticket no encontrado');
 
