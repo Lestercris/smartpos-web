@@ -8,6 +8,7 @@ const VentasModule = (() => {
 
     let ventas = [];               // Ventas del período consultado
     let pagina = 1;
+    let filtroEstado = 'TODAS';
     let unidadesPorVenta = {};     // venta_id -> unidades (solo de la página visible)
     let ventaActual = null;        // Venta abierta en el modal de detalle
     let rangoActual = null;        // { desde, hasta, etiqueta }
@@ -40,6 +41,19 @@ const VentasModule = (() => {
         const d = new Date(iso);
         if (isNaN(d.getTime())) return '-';
         return d.toLocaleString();
+    }
+
+    function etiquetaComprobante(tipo) {
+        const nombres = { TICKET: 'Ticket', BOLETA: 'Boleta', FACTURA: 'Factura' };
+        return nombres[tipo] || 'Ticket';
+    }
+
+    function ventasVisibles() {
+        return ventas.filter(v => {
+            if (filtroEstado === 'ANULADAS') return esAnulada(v);
+            if (filtroEstado === 'VALIDAS') return !esAnulada(v);
+            return true;
+        });
     }
 
     function etiquetaPago(metodo) {
@@ -172,22 +186,24 @@ const VentasModule = (() => {
         const tbody = document.getElementById('ventasTableBody');
         if (!tbody) return;
 
-        const totalPaginas = Math.max(1, Math.ceil(ventas.length / POR_PAGINA));
+        const lista = ventasVisibles();
+        const totalPaginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
         if (pagina > totalPaginas) pagina = totalPaginas;
         if (pagina < 1) pagina = 1;
 
         const inicio = (pagina - 1) * POR_PAGINA;
-        const trozo = ventas.slice(inicio, inicio + POR_PAGINA);
+        const trozo = lista.slice(inicio, inicio + POR_PAGINA);
 
         unidadesPorVenta = await cargarUnidades(trozo.map(v => v.id));
 
         if (!trozo.length) {
-            tbody.innerHTML = '<tr><td colspan="8" class="empty">No hay ventas en estas fechas</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="empty">No hay ventas con ese filtro</td></tr>';
         } else {
             tbody.innerHTML = trozo.map(v => {
                 const anulada = esAnulada(v);
                 return `<tr class="${anulada ? 'fila-anulada' : ''}">
                     <td><b>${folio(v.id)}</b></td>
+                    <td>${etiquetaComprobante(v.tipo_comprobante)}</td>
                     <td>${fecha(v.created_at)}</td>
                     <td>${escapar(v.usuario || '-')}</td>
                     <td class="td-num">${unidadesPorVenta[v.id] || 0}</td>
@@ -203,7 +219,7 @@ const VentasModule = (() => {
         }
 
         const info = document.getElementById('ventasPaginationInfo');
-        if (info) info.textContent = `Mostrando ${trozo.length} de ${ventas.length} ventas`;
+        if (info) info.textContent = `Mostrando ${trozo.length} de ${lista.length} ventas`;
         const pageInfo = document.getElementById('ventasPageInfo');
         if (pageInfo) pageInfo.textContent = `Página ${pagina} de ${totalPaginas}`;
         const prev = document.getElementById('ventasPrevBtn');
@@ -218,7 +234,7 @@ const VentasModule = (() => {
         if (!tbody) return;
 
         rangoActual = rangoSeleccionado();
-        tbody.innerHTML = '<tr><td colspan="8" class="empty">Cargando ventas...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="empty">Cargando ventas...</td></tr>';
 
         try {
             ventas = await traerVentas(rangoActual.desde, rangoActual.hasta);
@@ -228,7 +244,7 @@ const VentasModule = (() => {
         } catch (err) {
             ventas = [];
             renderKPIs();
-            tbody.innerHTML = `<tr><td colspan="8" class="empty" style="color:#dc2626;">No se pudieron cargar las ventas</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" class="empty" style="color:#dc2626;">No se pudieron cargar las ventas</td></tr>`;
             toast('No se pudieron cargar las ventas', 'error');
         }
     };
@@ -239,8 +255,14 @@ const VentasModule = (() => {
         if (valor !== 'personalizado') window.cargarVentas();
     };
 
+    window.cambiarFiltroEstadoVentas = function (valor) {
+        filtroEstado = valor || 'TODAS';
+        pagina = 1;
+        renderTabla();
+    };
+
     window.cambiarPaginaVentas = function (delta) {
-        const totalPaginas = Math.max(1, Math.ceil(ventas.length / POR_PAGINA));
+        const totalPaginas = Math.max(1, Math.ceil(ventasVisibles().length / POR_PAGINA));
         const destino = pagina + delta;
         if (destino < 1 || destino > totalPaginas) return;
         pagina = destino;
@@ -266,6 +288,7 @@ const VentasModule = (() => {
         document.getElementById('vd-titulo').textContent = 'Venta ' + folio(venta.id);
         document.getElementById('vd-info').innerHTML = `
             <b>Fecha:</b> ${fecha(venta.created_at)}<br>
+            <b>Comprobante:</b> ${etiquetaComprobante(venta.tipo_comprobante)}<br>
             <b>Vendedor:</b> ${escapar(venta.usuario || '-')}<br>
             ${venta.cliente_nombre ? `<b>Cliente:</b> ${escapar(venta.cliente_nombre)}<br>` : ''}
             <b>Pago:</b> ${etiquetaPago(venta.metodo_pago)}${venta.vuelto > 0 ? ` · Vuelto ${dinero(venta.vuelto)}` : ''}<br>
@@ -368,25 +391,34 @@ const VentasModule = (() => {
         try {
             const detalles = await obtenerDetalles(venta.id);
             const devueltos = await obtenerDevueltos(venta.id);
+            const anulada = String(venta.estado || '').toUpperCase() === 'ANULADA';
 
             // El ticket se reimprime con lo que queda de la venta (sin lo devuelto)
-            const items = (detalles || []).map(d => {
+            const itemsOriginales = (detalles || []).map(d => {
                 const precio = Number(d.precio_unitario || 0);
-                const devuelta = Number(devueltos[d.producto_id] || 0);
-                const cant = Math.max(0, Number(d.cantidad || 0) - devuelta);
+                const cant = Number(d.cantidad || 0);
 
                 return {
+                    producto_id: d.producto_id,
                     nombre: d.productos ? d.productos.nombre : 'Producto eliminado',
                     cantidad: cant,
                     precio,
                     total: precio * cant
                 };
-            }).filter(item => item.cantidad > 0);
+            });
+
+            const items = anulada
+                ? itemsOriginales
+                : itemsOriginales.map(item => {
+                    const devuelta = Number(devueltos[item.producto_id] || 0);
+                    const cant = Math.max(0, item.cantidad - devuelta);
+                    return { ...item, cantidad: cant, total: item.precio * cant };
+                }).filter(item => item.cantidad > 0);
 
             if (items.length === 0) return toast('La venta no tiene productos pendientes', 'error');
 
             const base = items.reduce((s, i) => s + i.total, 0);
-            const total = Number(venta.total || 0);
+            const total = anulada ? 0 : Number(venta.total || 0);
 
             if (typeof moduloTicket === 'undefined') return toast('El ticket aún no está listo', 'error');
 
@@ -396,13 +428,15 @@ const VentasModule = (() => {
                 fecha: venta.created_at,
                 items,
                 subtotal: base,
-                iva: Math.max(0, total - base),
+                iva: anulada ? 0 : Math.max(0, total - base),
                 total,
                 metodo_pago: venta.metodo_pago,
                 monto_recibido: venta.monto_recibido,
                 vuelto: venta.vuelto,
                 descuento: venta.descuento,
-                cliente: venta.cliente_nombre
+                cliente: venta.cliente_nombre,
+                tipo_comprobante: venta.tipo_comprobante,
+                aviso: anulada ? 'VENTA ANULADA' : ''
             });
         } catch (err) {
             toast('No se pudo imprimir el ticket', 'error');
@@ -447,13 +481,14 @@ const VentasModule = (() => {
 
             const filas = ventas.map(v => ({
                 Ticket: folio(v.id),
+                Comprobante: etiquetaComprobante(v.tipo_comprobante),
                 Fecha: new Date(v.created_at).toLocaleString(),
                 Vendedor: v.usuario || '',
                 Total: Number(v.total || 0),
                 Estado: esAnulada(v) ? 'Anulada' : 'Válida'
             }));
             const hojaVentas = XLSX.utils.json_to_sheet(filas);
-            hojaVentas['!cols'] = [{ wch: 12 }, { wch: 22 }, { wch: 22 }, { wch: 12 }, { wch: 12 }];
+            hojaVentas['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 12 }, { wch: 12 }];
 
             const libro = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(libro, resumen, 'Resumen');

@@ -75,6 +75,14 @@ const moduloTicket = {
             aviso.style.display = venta.aviso ? 'block' : 'none';
         }
 
+        const documentos = {
+            TICKET: 'Ticket de Venta',
+            BOLETA: 'Boleta de Venta',
+            FACTURA: 'Factura de Venta'
+        };
+        const documento = document.getElementById('tk-documento');
+        if (documento) documento.textContent = documentos[venta.tipo_comprobante] || documentos.TICKET;
+
         // 1. Llenar los datos básicos
         document.getElementById('tk-id').textContent = String(venta.id).padStart(6, '0');
         

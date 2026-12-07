@@ -133,6 +133,14 @@ const Offline = (() => {
         });
         if (cobro.error) console.warn('Offline: pago no guardado', cobro.error.message);
 
+        if (venta.tipo_comprobante) {
+            const comprobante = await supabaseClient.rpc('registrar_comprobante', {
+                p_venta_id: ventaId,
+                p_tipo: venta.tipo_comprobante
+            });
+            if (comprobante.error) console.warn('Offline: comprobante no guardado', comprobante.error.message);
+        }
+
         if (Number(venta.descuento) > 0) {
             const descuento = await supabaseClient.rpc('registrar_descuento', {
                 p_venta_id: ventaId,

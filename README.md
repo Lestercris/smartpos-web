@@ -92,6 +92,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 14. `sql/014_descuento_venta.sql` — descuento manual por venta (`descuento`).
 15. `sql/015_devoluciones_perecederos.sql` — productos que no aceptan devolución y corrección del total de la venta al devolver (`total_devuelto`).
 16. `sql/016_compras.sql` — tablas de compras y función que da entrada al stock.
+17. `sql/017_comprobantes.sql` — tipo de comprobante (ticket/boleta/factura) y anulación automática al devolver todo.
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

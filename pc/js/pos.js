@@ -850,6 +850,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('cobroRecibido').value = '';
         document.getElementById('cobroDescuentoTipo').value = 'NINGUNO';
         document.getElementById('cobroDescuento').value = '';
+        document.getElementById('cobroComprobante').value = 'TICKET';
         window.elegirMetodoPago('EFECTIVO');
         window.actualizarDescuento();
         cargarClientesVenta();
@@ -963,6 +964,7 @@ document.addEventListener('DOMContentLoaded', () => {
             vuelto: datos.vuelto,
             cliente_id: datos.clienteId,
             cliente_nombre: datos.clienteNombre,
+            tipo_comprobante: datos.tipoComprobante,
             precios: datos.items.map(item => ({
                 id: item.id,
                 precio: item.cantidad ? Number((item.total / item.cantidad).toFixed(4)) : item.precio
@@ -1003,6 +1005,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     monto_recibido: datos.recibido,
                     vuelto: datos.vuelto,
                     cliente: datos.clienteNombre,
+                    tipo_comprobante: datos.tipoComprobante,
                     aviso: 'Venta guardada sin conexión. Pendiente de enviar.'
                 });
             } catch (err) {
@@ -1021,6 +1024,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const clienteId = selectCliente && selectCliente.value ? Number(selectCliente.value) : null;
         const clienteElegido = clienteId ? listaClientesVenta.find(c => Number(c.id) === clienteId) : null;
         const clienteNombre = clienteElegido ? clienteElegido.nombre : null;
+
+        const tipoComprobante = document.getElementById('cobroComprobante').value || 'TICKET';
 
         // Comprobar stock antes de cobrar
         try {
@@ -1056,7 +1061,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const boton = document.getElementById('btnConfirmarCobro');
 
         if (typeof Offline !== 'undefined' && !navigator.onLine) {
-            await cobrarSinConexion({ items, subtotal, iva, total, descuento, clienteId, clienteNombre, recibido, vuelto });
+            await cobrarSinConexion({ items, subtotal, iva, total, descuento, clienteId, clienteNombre, recibido, vuelto, tipoComprobante });
             return;
         }
 
@@ -1099,6 +1104,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 if (guardadoDescuento.error) console.warn('No se pudo guardar el descuento:', guardadoDescuento.error.message);
             }
+
+            const guardadoComprobante = await supabaseClient.rpc('registrar_comprobante', {
+                p_venta_id: data.venta_id,
+                p_tipo: tipoComprobante
+            });
+            if (guardadoComprobante.error) console.warn('No se pudo guardar el comprobante:', guardadoComprobante.error.message);
 
             if (clienteId) {
                 const guardado = await supabaseClient.rpc('registrar_cliente', {
@@ -1143,7 +1154,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         metodo_pago: metodoPago,
                         monto_recibido: recibido,
                         vuelto,
-                        cliente: clienteNombre
+                        cliente: clienteNombre,
+                        tipo_comprobante: tipoComprobante
                     });
                 } catch (errTicket) {
                     // La venta ya está guardada: un fallo del ticket no debe parecer un cobro fallido
@@ -2511,6 +2523,25 @@ document.addEventListener('DOMContentLoaded', () => {
             cerrarModalDevolucion();
             await buscarComprobante(); // Recargar la vista
             cargarProductosAdmin(); // Recargar stock en admin
+
+            // Si se devolvió todo, la venta queda anulada automáticamente
+            const detallesFinales = comprobanteActual ? (comprobanteActual.detalles || []) : [];
+            const todoDevuelto = detallesFinales.length > 0 &&
+                detallesFinales.every(d => Number(d.cantidad_devuelta || 0) >= Number(d.cantidad));
+            const yaAnulada = comprobanteActual && String(comprobanteActual.estado || '').toUpperCase() === 'ANULADA';
+
+            if (todoDevuelto && !yaAnulada) {
+                const anulada = await supabaseClient.rpc('marcar_venta_anulada', {
+                    p_venta_id: comprobanteActual.id
+                });
+
+                if (anulada.error) {
+                    console.warn('No se pudo anular la venta:', anulada.error.message);
+                } else {
+                    mostrarNotificacion('Devolviste todo: la venta quedó anulada', 'success');
+                    await buscarComprobante();
+                }
+            }
         } catch (err) {
             mostrarNotificacion('No se pudo devolver. ' + mensajeError(err), 'error');
         }
