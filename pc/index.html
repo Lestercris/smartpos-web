@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207x">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207x">
+    <link rel="stylesheet" href="css/styles.css?v=20261207y">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207y">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -144,6 +144,7 @@
                             <div class="modal-actions" style="justify-content: flex-start; margin-top: 20px;">
                                 <button class="btn btn-warning" id="btnDevolver" onclick="abrirModalDevolucion()">↩️ Devolver productos</button>
                                 <button class="btn btn-danger" id="btnAnular" onclick="anularVentaCompleta()">🚫 Anular toda la venta</button>
+                                <button class="btn btn-primary" id="btnImprimirActualizado" onclick="imprimirComprobanteActual()">🖨️ Imprimir actualizado</button>
                             </div>
                         </div>
                     </div>
@@ -768,12 +769,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207x"></script>
-    <script src="js/auth.js?v=20261207x"></script>
-    <script src="js/offline.js?v=20261207x"></script>
-    <script src="js/pos.js?v=20261207x"></script>
-    <script src="js/realtime.js?v=20261207x"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207x"></script>
-    <script src="js/ventas.js?v=20261207x"></script>
+    <script src="js/db.js?v=20261207y"></script>
+    <script src="js/auth.js?v=20261207y"></script>
+    <script src="js/offline.js?v=20261207y"></script>
+    <script src="js/pos.js?v=20261207y"></script>
+    <script src="js/realtime.js?v=20261207y"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207y"></script>
+    <script src="js/ventas.js?v=20261207y"></script>
 </body>
 </html>

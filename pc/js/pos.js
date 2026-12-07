@@ -2997,6 +2997,56 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion(err.message, 'error');
         }
     };
+    window.imprimirComprobanteActual = function () {
+        if (!comprobanteActual) return;
+
+        const v = comprobanteActual;
+        const hayDevoluciones = (v.detalles || []).some(d => Number(d.cantidad_devuelta || 0) > 0);
+        const anulada = String(v.estado || '').toUpperCase() === 'ANULADA' ||
+            ((v.detalles || []).length > 0 && (v.detalles || []).every(d => Number(d.cantidad_devuelta || 0) >= Number(d.cantidad)));
+
+        const items = (v.detalles || []).map(d => {
+            const precio = Number(d.precio_unitario || 0);
+            const devuelta = anulada ? 0 : Number(d.cantidad_devuelta || 0);
+            const cantidad = anulada
+                ? Number(d.cantidad || 0)
+                : Math.max(0, Number(d.cantidad || 0) - devuelta);
+
+            return {
+                nombre: d.productos ? d.productos.nombre : 'Producto eliminado',
+                cantidad,
+                precio,
+                total: precio * cantidad
+            };
+        }).filter(item => item.cantidad > 0);
+
+        const base = items.reduce((suma, item) => suma + item.total, 0);
+        const total = anulada ? 0 : Number(v.total || 0);
+        const descuento = Number(v.descuento || 0);
+        const iva = anulada ? 0 : Math.max(0, total - base + descuento);
+
+        if (typeof moduloTicket === 'undefined') {
+            return mostrarNotificacion('El ticket aún no está listo', 'error');
+        }
+
+        moduloTicket.mostrar({
+            id: v.id,
+            usuario: v.usuario || '-',
+            fecha: v.created_at,
+            items,
+            subtotal: base,
+            iva,
+            total,
+            metodo_pago: v.metodo_pago,
+            monto_recibido: v.monto_recibido,
+            vuelto: v.vuelto,
+            descuento,
+            cliente: v.cliente_nombre,
+            tipo_comprobante: v.tipo_comprobante,
+            aviso: anulada ? 'VENTA ANULADA' : (hayDevoluciones ? 'TICKET ACTUALIZADO · DEVOLUCIÓN APLICADA' : '')
+        });
+    };
+
     function renderizarComprobante() {
         const v = comprobanteActual;
         document.getElementById('ticketResultado').classList.remove('hidden');
@@ -3166,6 +3216,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cerrarModalDevolucion();
             await buscarComprobante(); // Recargar la vista
             cargarProductosAdmin(); // Recargar stock en admin
+            cargarCatalogoOffline(); // Actualizar copia offline
 
             // Si se devolvió todo, la venta queda anulada automáticamente
             const detallesFinales = comprobanteActual ? (comprobanteActual.detalles || []) : [];
@@ -3185,6 +3236,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     await buscarComprobante();
                 }
             }
+
+            const quiereImprimir = await abrirConfirmacion({
+                titulo: 'Devolución registrada',
+                mensaje: 'El stock y el total de la venta ya están actualizados. ¿Quieres imprimir el ticket actualizado?',
+                boton: 'Imprimir ticket'
+            });
+
+            if (quiereImprimir) imprimirComprobanteActual();
 
             await finalizarAutorizacion();
         } catch (err) {
@@ -3218,8 +3277,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (error) throw error;
 
             mostrarNotificacion('Venta anulada. Los productos volvieron al inventario.', 'success');
-            buscarComprobante();
+            await buscarComprobante();
             cargarProductosAdmin();
+            cargarCatalogoOffline();
+
+            const quiereImprimir = await abrirConfirmacion({
+                titulo: 'Venta anulada',
+                mensaje: '¿Quieres imprimir el ticket anulado?',
+                boton: 'Imprimir ticket'
+            });
+
+            if (quiereImprimir) imprimirComprobanteActual();
+
             await finalizarAutorizacion();
         } catch (err) {
             mostrarNotificacion('No se pudo anular. ' + mensajeError(err), 'error');
