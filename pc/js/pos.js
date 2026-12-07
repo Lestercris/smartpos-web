@@ -1744,6 +1744,37 @@ document.addEventListener('DOMContentLoaded', () => {
             : '<tr><td colspan="5" class="empty">Añade productos a la compra</td></tr>';
     }
 
+    function mostrarInfoProductoCompra(producto) {
+        const info = document.getElementById('compraProductoInfo');
+        if (!info) return;
+
+        if (!producto) {
+            info.textContent = '';
+            return;
+        }
+
+        info.textContent = `${producto.nombre} · stock actual: ${producto.stock} · precio compra: $${Number(producto.precio_compra || 0).toFixed(2)}`;
+    }
+
+    window.buscarProductoCompra = function () {
+        const codigo = document.getElementById('compraCodigo').value.trim();
+        if (!codigo) return;
+
+        const producto = todosLosProductos.find(p => String(p.codigo) === codigo);
+        if (!producto) return mostrarNotificacion('No hay ningún producto con ese código', 'error');
+
+        const select = document.getElementById('compraProducto');
+        if (select) select.value = String(producto.id);
+
+        const costo = document.getElementById('compraCosto');
+        if (costo) costo.value = Number(producto.precio_compra || 0);
+
+        mostrarInfoProductoCompra(producto);
+
+        const cantidad = document.getElementById('compraCantidad');
+        if (cantidad) cantidad.focus();
+    };
+
     window.agregarLineaCompra = function () {
         const select = document.getElementById('compraProducto');
         const producto = todosLosProductos.find(p => Number(p.id) === Number(select.value));
@@ -1767,6 +1798,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('compraCantidad').value = '';
         document.getElementById('compraCosto').value = '';
         document.getElementById('compraProducto').value = '';
+
+        const codigoInput = document.getElementById('compraCodigo');
+        if (codigoInput) codigoInput.value = '';
+        mostrarInfoProductoCompra(null);
 
         renderLineasCompra();
     };
@@ -1822,6 +1857,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const producto = todosLosProductos.find(p => Number(p.id) === Number(selCompraProducto.value));
             const costo = document.getElementById('compraCosto');
             if (producto && costo) costo.value = Number(producto.precio_compra || 0);
+            mostrarInfoProductoCompra(producto);
         });
     }
 
