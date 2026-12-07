@@ -697,11 +697,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function confirmarAbrirCaja() {
         const monto = parseFloat(document.getElementById('cajaMonto').value) || 0;
-        
-        await supabaseClient.from('turnos').insert([{
+
+        const { error } = await supabaseClient.from('turnos').insert([{
             usuario: nombreUsuario(), monto_inicial: monto, estado: 'ABIERTO'
         }]);
-        
+
+        if (error) {
+            return mostrarNotificacion('No se pudo abrir la caja. ' + mensajeError(error), 'error');
+        }
+
         mostrarNotificacion('Caja abierta con $' + monto.toFixed(2), 'success');
         cerrarModalCaja();
         verificarEstadoCaja();
@@ -710,20 +714,24 @@ document.addEventListener('DOMContentLoaded', () => {
     async function confirmarCerrarCaja(montoSistema) {
         const contado = parseFloat(document.getElementById('cajaMonto').value) || 0;
         const diferencia = contado - montoSistema;
-        
-        await supabaseClient.from('turnos').update({
+
+        const { error } = await supabaseClient.from('turnos').update({
             monto_sistema: montoSistema,
             monto_contado: contado,
             diferencia: diferencia,
             fecha_cierre: new Date().toISOString(),
             estado: 'CERRADO'
         }).eq('id', turnoActual.id);
-        
+
+        if (error) {
+            return mostrarNotificacion('No se pudo cerrar la caja. ' + mensajeError(error), 'error');
+        }
+
         const msj = diferencia === 0
             ? 'La caja cuadra perfecto'
             : (diferencia > 0 ? `Sobran $${Math.abs(diferencia).toFixed(2)}` : `Faltan $${Math.abs(diferencia).toFixed(2)}`);
         mostrarNotificacion(msj, diferencia === 0 ? 'success' : 'error');
-        
+
         cerrarModalCaja();
         verificarEstadoCaja();
     }
@@ -1244,6 +1252,9 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('Detalle técnico:', texto);
 
         if (!texto) return 'Algo salió mal. Inténtalo otra vez.';
+        if (/row-level security|permission denied|insufficient privilege/i.test(texto)) {
+            return 'No tienes permiso para esta acción.';
+        }
         if (/could not find the table|pgrst205|could not find the function|pgrst202/i.test(texto)) {
             return 'falta configurar la base de datos (tabla o función no encontrada). Ejecuta los scripts SQL pendientes.';
         }
