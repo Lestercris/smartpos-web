@@ -89,6 +89,7 @@ Los scripts de corrección de esquema están en [`sql/`](sql/). Hay que ejecutar
 12. `sql/012_cliente_venta.sql` — cliente asociado a cada venta (`cliente_id` y `cliente_nombre`).
 13. `sql/013_promos_nxm.sql` — tipo de promoción y campos `lleva`/`paga` para 2x1, 3x2, etc.
 14. `sql/014_descuento_venta.sql` — descuento manual por venta (`descuento`).
+15. `sql/015_devoluciones_perecederos.sql` — productos que no aceptan devolución y corrección del total de la venta al devolver (`total_devuelto`).
 
 > La clave `anon` es pública por diseño; la seguridad real depende de las políticas RLS configuradas en Supabase.
 

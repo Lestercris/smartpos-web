@@ -150,12 +150,14 @@ const VentasModule = (() => {
         const anuladas = ventas.filter(v => esAnulada(v));
         const ingresos = emitidas.reduce((s, v) => s + Number(v.total || 0), 0);
         const montoAnulado = anuladas.reduce((s, v) => s + Number(v.total || 0), 0);
+        const montoDevuelto = ventas.reduce((s, v) => s + Number(v.total_devuelto || 0), 0);
         const promedio = emitidas.length ? ingresos / emitidas.length : 0;
 
         const set = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
         set('kpiVentas', String(emitidas.length));
         set('kpiIngresos', dinero(ingresos));
         set('kpiPromedio', dinero(promedio));
+        set('kpiDevuelto', dinero(montoDevuelto));
         set('kpiAnuladas', String(anuladas.length));
         set('kpiAnuladasSub', dinero(montoAnulado));
 
@@ -279,7 +281,8 @@ const VentasModule = (() => {
         const base = filas.reduce((s, f) => s + f.total, 0);
         const total = Number(venta.total || 0);
         const descuento = Number(venta.descuento || 0);
-        const iva = Math.max(0, total - base + descuento);
+        const devuelto = Number(venta.total_devuelto || 0);
+        const iva = Math.max(0, total + devuelto - base + descuento);
 
         document.getElementById('vd-body').innerHTML = filas.length
             ? filas.map(f => `<tr>
@@ -301,6 +304,16 @@ const VentasModule = (() => {
                 filaDescuento.style.display = 'flex';
             } else {
                 filaDescuento.style.display = 'none';
+            }
+        }
+
+        const filaDevuelto = document.getElementById('vd-dev-row');
+        if (filaDevuelto) {
+            if (devuelto > 0) {
+                document.getElementById('vd-dev').textContent = '-' + dinero(devuelto);
+                filaDevuelto.style.display = 'flex';
+            } else {
+                filaDevuelto.style.display = 'none';
             }
         }
 
@@ -326,19 +339,52 @@ const VentasModule = (() => {
         await reimprimir(ventaActual);
     };
 
+    async function obtenerDevueltos(ventaId) {
+        const mapa = {};
+
+        try {
+            const { data: devoluciones } = await supabaseClient
+                .from('devoluciones')
+                .select('id')
+                .eq('venta_id', ventaId);
+
+            const ids = (devoluciones || []).map(d => d.id);
+            if (!ids.length) return mapa;
+
+            const { data: lineas } = await supabaseClient
+                .from('devolucion_detalles')
+                .select('producto_id, cantidad')
+                .in('devolucion_id', ids);
+
+            (lineas || []).forEach(linea => {
+                mapa[linea.producto_id] = (mapa[linea.producto_id] || 0) + Number(linea.cantidad || 0);
+            });
+        } catch (err) { /* sin devoluciones */ }
+
+        return mapa;
+    }
+
     async function reimprimir(venta) {
         try {
             const detalles = await obtenerDetalles(venta.id);
+            const devueltos = await obtenerDevueltos(venta.id);
+
+            // El ticket se reimprime con lo que queda de la venta (sin lo devuelto)
             const items = (detalles || []).map(d => {
                 const precio = Number(d.precio_unitario || 0);
-                const cant = Number(d.cantidad || 0);
+                const devuelta = Number(devueltos[d.producto_id] || 0);
+                const cant = Math.max(0, Number(d.cantidad || 0) - devuelta);
+
                 return {
                     nombre: d.productos ? d.productos.nombre : 'Producto eliminado',
                     cantidad: cant,
                     precio,
                     total: precio * cant
                 };
-            });
+            }).filter(item => item.cantidad > 0);
+
+            if (items.length === 0) return toast('La venta no tiene productos pendientes', 'error');
+
             const base = items.reduce((s, i) => s + i.total, 0);
             const total = Number(venta.total || 0);
 
@@ -393,6 +439,7 @@ const VentasModule = (() => {
                 ['Ventas', emitidas.length],
                 ['Dinero vendido', Number(ingresos.toFixed(2))],
                 ['Venta media', Number((emitidas.length ? ingresos / emitidas.length : 0).toFixed(2))],
+                ['Devuelto', Number(ventas.reduce((s, v) => s + Number(v.total_devuelto || 0), 0).toFixed(2))],
                 ['Anuladas', anuladas.length],
                 ['Dinero anulado', Number(anuladas.reduce((s, v) => s + Number(v.total || 0), 0).toFixed(2))]
             ]);

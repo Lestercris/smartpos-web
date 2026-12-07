@@ -764,6 +764,13 @@ document.addEventListener('DOMContentLoaded', () => {
             return mostrarNotificacion('Ese producto no está disponible', 'error');
         }
 
+        if (Number(producto.stock) <= 0) {
+            inputCode.classList.add('input-error');
+            setTimeout(() => inputCode.classList.remove('input-error'), 800);
+            inputCode.value = '';
+            return mostrarNotificacion(`No hay stock de ${producto.nombre}`, 'error');
+        }
+
         const promo = promoVigente(producto.id);
         const precioBase = Number(producto.precio);
         const esNxm = promo && promo.tipo === 'NXM' && Number(promo.lleva) >= 2 && Number(promo.paga) >= 1;
@@ -1014,6 +1021,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const clienteElegido = clienteId ? listaClientesVenta.find(c => Number(c.id) === clienteId) : null;
         const clienteNombre = clienteElegido ? clienteElegido.nombre : null;
 
+        // Comprobar stock antes de cobrar
+        try {
+            const { data: stockActual } = await supabaseClient
+                .from('productos')
+                .select('id, nombre, stock')
+                .in('id', items.map(item => item.id));
+
+            if (stockActual) {
+                const sinStock = items.find(item => {
+                    const producto = stockActual.find(p => String(p.id) === String(item.id));
+                    return producto && Number(producto.stock) < Number(item.cantidad);
+                });
+
+                if (sinStock) {
+                    const producto = stockActual.find(p => String(p.id) === String(sinStock.id));
+                    return mostrarNotificacion(`No hay stock suficiente de ${producto.nombre}. Quedan ${producto.stock}.`, 'error');
+                }
+            }
+        } catch (err) {
+            /* si falla la comprobación, se intenta cobrar igual */
+        }
+
         let recibido = total;
         let vuelto = 0;
 
@@ -1134,6 +1163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('Detalle técnico:', texto);
 
         if (!texto) return 'Algo salió mal. Inténtalo otra vez.';
+        if (/stock|existencia|inventario/i.test(texto)) return 'No hay stock suficiente para esa venta.';
         if (/violates foreign key constraint/i.test(texto)) return 'No se puede eliminar porque está en uso.';
         if (/row-level security|permission denied/i.test(texto)) return 'No hay permiso para esta acción.';
         if (/duplicate key/i.test(texto)) return 'Ese dato ya existe.';
@@ -1220,6 +1250,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const unidad_medida_id = document.getElementById('newMedidaSelect').value || null;
         const ubicacion_id = document.getElementById('newUbicacion').value || null;
         const aplica_iva = document.getElementById('newAplicaIva').checked;
+        const permite_devolucion = document.getElementById('newPermiteDevolucion').checked;
         
         if (!codigo || !nombre || isNaN(pVenta) || isNaN(stock)) return mostrarNotificacion('Completa los campos obligatorios', 'error');
         
@@ -1240,7 +1271,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 codigo, nombre, precio: pVenta, precio_compra: pCompra, 
                 stock, stock_minimo: stockMin, proveedor_id, categoria_id, 
                 subcategoria_id, unidad_medida_id, ubicacion_id, imagen_url,
-                aplica_iva 
+                aplica_iva, permite_devolucion
             }]);
             
             if (error) throw error;
@@ -1373,6 +1404,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('prodStock').value = prod.stock != null ? prod.stock : 0;
         document.getElementById('prodStockMin').value = prod.stock_minimo != null ? prod.stock_minimo : 0;
         document.getElementById('prodAplicaIva').checked = !!prod.aplica_iva;
+        document.getElementById('prodPermiteDevolucion').checked = prod.permite_devolucion !== false;
 
         llenarSelect('prodCategoria', listaCategorias, prod.categoria_id, c => c.nombre);
         llenarSelect('prodProveedor', listaProveedores, prod.proveedor_id, p => p.nombre);
@@ -1463,6 +1495,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 unidad_medida_id: document.getElementById('prodMedida').value || null,
                 ubicacion_id: document.getElementById('prodUbicacion').value || null,
                 aplica_iva: document.getElementById('prodAplicaIva').checked,
+                permite_devolucion: document.getElementById('prodPermiteDevolucion').checked,
                 imagen_url: imagenUrl
             };
 
@@ -2064,7 +2097,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     *,
                     venta_detalles (
                         *,
-                        productos (nombre)
+                        productos (nombre, aplica_iva, permite_devolucion)
                     ),
                     devoluciones (
                         devolucion_detalles (
@@ -2093,7 +2126,9 @@ document.addEventListener('DOMContentLoaded', () => {
             // Asignamos las cantidades disponibles
             (venta.venta_detalles || []).forEach(det => {
                 det.cantidad_devuelta = devueltosMap[det.producto_id] || 0;
-                det.cantidad_disponible = det.cantidad - det.cantidad_devuelta;
+                const permite = !det.productos || det.productos.permite_devolucion !== false;
+                det.permite_devolucion = permite;
+                det.cantidad_disponible = permite ? det.cantidad - det.cantidad_devuelta : 0;
             });
 
             // Renombramos la propiedad para que el resto del código funcione igual
@@ -2114,16 +2149,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Si la venta está anulada, todo volvió al inventario
         const anulada = v.estado === 'ANULADA';
-        const totalDevuelto = anulada
-            ? Number(v.total)
-            : (v.detalles || []).reduce(
-                (suma, d) => suma + Number(d.cantidad_devuelta || 0) * Number(d.precio_unitario || 0),
-                0
-            );
-        const queda = Math.max(0, Number(v.total) - totalDevuelto);
+        const totalVenta = anulada ? 0 : Number(v.total);
 
-        let info = `<b>Fecha:</b> ${new Date(v.created_at).toLocaleString()}<br><b>Vendedor:</b> ${v.usuario}<br><b>Total:</b> $${Number(v.total).toFixed(2)}`;
-        if (totalDevuelto > 0) info += ` · <b>Devuelto:</b> $${totalDevuelto.toFixed(2)} · <b>Queda:</b> $${queda.toFixed(2)}`;
+        // Importe devuelto (con IVA) según las líneas devueltas
+        const devuelto = (v.detalles || []).reduce((suma, d) => {
+            const precio = Number(d.precio_unitario) || 0;
+            const conIva = d.productos && d.productos.aplica_iva ? 1 + IVA_RATE : 1;
+            return suma + Number(d.cantidad_devuelta || 0) * precio * conIva;
+        }, 0);
+
+        let info = `<b>Fecha:</b> ${new Date(v.created_at).toLocaleString()}<br><b>Vendedor:</b> ${v.usuario}<br><b>Total:</b> $${totalVenta.toFixed(2)}`;
+        if (devuelto > 0) info += ` · <b>Devuelto:</b> $${devuelto.toFixed(2)}`;
         if (anulada) info += '<br><b style="color: #991b1b;">Venta anulada: todo volvió al inventario</b>';
 
         document.getElementById('tk-info').innerHTML = info;
@@ -2152,6 +2188,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 // En una venta anulada todas las unidades volvieron al stock
                 const devuelta = anulada ? Number(d.cantidad) : Number(d.cantidad_devuelta || 0);
                 const disponible = anulada ? 0 : Number(d.cantidad_disponible || 0);
+                const sinDevolucion = d.permite_devolucion === false;
+                const textoDisponible = sinDevolucion ? 'No' : disponible;
+                const colorDisponible = sinDevolucion ? '#6b7280' : (disponible > 0 ? '#16a34a' : '#dc2626');
 
                 return `
                 <tr>
@@ -2159,7 +2198,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>$${Number(d.precio_unitario).toFixed(2)}</td>
                     <td>${d.cantidad}</td>
                     <td style="color: #b45309;">${devuelta}</td>
-                    <td><b style="color: ${disponible > 0 ? '#16a34a' : '#dc2626'}">${disponible}</b></td>
+                    <td><b style="color: ${colorDisponible}">${textoDisponible}</b></td>
                 </tr>`;
             }).join('');
         }
@@ -2169,14 +2208,21 @@ document.addEventListener('DOMContentLoaded', () => {
     window.abrirModalDevolucion = function() {
         if (!comprobanteActual) return;
         
-        const disponibles = comprobanteActual.detalles.filter(d => d.cantidad_disponible > 0);
-        if (disponibles.length === 0) return mostrarNotificacion('Esta venta no tiene productos para devolver', 'error');
+        const devolvibles = comprobanteActual.detalles.filter(d => d.permite_devolucion !== false && d.cantidad_disponible > 0);
+        const bloqueados = comprobanteActual.detalles.filter(d => d.permite_devolucion === false);
+
+        if (devolvibles.length === 0) {
+            return mostrarNotificacion(
+                bloqueados.length > 0 ? 'Estos productos no aceptan devoluciones' : 'Esta venta no tiene productos para devolver',
+                'error'
+            );
+        }
 
         document.getElementById('modalDevolucion').classList.remove('hidden');
         document.getElementById('dev-motivo').value = '';
 
         const tbody = document.getElementById('dev-form-body');
-        tbody.innerHTML = disponibles.map(d => `
+        tbody.innerHTML = devolvibles.map(d => `
             <tr>
                 <td>${d.productos ? d.productos.nombre : 'Prod'}</td>
                 <td>${d.cantidad_disponible}</td>
@@ -2219,6 +2265,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 p_items: items
             });
             if (error) throw error;
+
+            // Corregir el total de la venta con el importe devuelto (con IVA)
+            const detallesVenta = comprobanteActual.detalles || [];
+            let montoDevuelto = 0;
+
+            items.forEach(item => {
+                const detalle = detallesVenta.find(d => String(d.producto_id) === String(item.id));
+                if (!detalle) return;
+
+                const precio = Number(detalle.precio_unitario) || 0;
+                const conIva = detalle.productos && detalle.productos.aplica_iva ? 1 + IVA_RATE : 1;
+                montoDevuelto += item.cantidad * precio * conIva;
+            });
+
+            montoDevuelto = Number(montoDevuelto.toFixed(2));
+
+            if (montoDevuelto > 0) {
+                const ajuste = await supabaseClient.rpc('registrar_devolucion_monto', {
+                    p_venta_id: comprobanteActual.id,
+                    p_monto: montoDevuelto
+                });
+                if (ajuste.error) console.warn('No se pudo corregir el total de la venta:', ajuste.error.message);
+            }
 
             const texto = `Devolviste ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}`;
             mostrarNotificacion(ajustado ? texto + ' (no se puede devolver más)' : texto, 'success');
