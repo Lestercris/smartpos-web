@@ -1394,3 +1394,19 @@ body.solo-lectura .admin-actions .btn:not(.btn-danger) {
 }
 .aviso-item b { color: #b45309; }
 .aviso-item.vencido b { color: #dc2626; }
+/* Botón pequeño para crear categorías/subcategorías al vuelo */
+.btn-mini {
+    border: 0;
+    background: #eef2ff;
+    color: #4338ca;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+.btn-mini:hover { background: #e0e7ff; }

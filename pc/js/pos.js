@@ -85,8 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Subcategorías de una categoría (de la red o de la copia local)
-    async function subcategoriasDe(categoriaId) {
-        if (!categoriaId) return [];
+    async function subcategoriasDe(categoriaId) {        if (!categoriaId) return [];
 
         try {
             const { data, error } = await supabaseClient
@@ -104,6 +103,83 @@ document.addEventListener('DOMContentLoaded', () => {
             return (guardadas || []).filter(sub => String(sub.categoria_id) === String(categoriaId));
         }
     }
+
+    // Crear categoría sin salir del formulario de producto
+    window.agregarCategoriaRapida = async function (selectId, subSelectId) {
+        const nombre = window.prompt('Nombre de la nueva categoría');
+        if (!nombre || !nombre.trim()) return;
+
+        try {
+            const { data, error } = await supabaseClient
+                .from('categorias')
+                .insert([{ nombre: nombre.trim() }])
+                .select('*')
+                .single();
+
+            if (error) throw error;
+
+            listaCategorias.push(data);
+            listaCategorias.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+
+            ['newCategoria', 'prodCategoria'].forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+
+                const elegido = id === selectId ? String(data.id) : select.value;
+                select.innerHTML = '<option value="">—</option>' +
+                    listaCategorias.map(c => `<option value="${c.id}">${escaparTexto(c.nombre)}</option>`).join('');
+                select.value = elegido;
+            });
+
+            if (subSelectId && document.getElementById(subSelectId)) {
+                await cargarSubcategoriasEdicion(data.id, null);
+            }
+
+            mostrarNotificacion('Categoría creada', 'success');
+        } catch (err) {
+            mostrarNotificacion('No se pudo crear: ' + (err.message || 'error'), 'error');
+        }
+    };
+
+    // Crear subcategoría sin salir del formulario de producto
+    window.agregarSubcategoriaRapida = async function (categoriaSelectId, subSelectId) {
+        const selectCategoria = document.getElementById(categoriaSelectId);
+        const categoriaId = selectCategoria ? selectCategoria.value : '';
+
+        if (!categoriaId) {
+            return mostrarNotificacion('Elige una categoría primero', 'error');
+        }
+
+        const nombre = window.prompt('Nombre de la nueva subcategoría');
+        if (!nombre || !nombre.trim()) return;
+
+        try {
+            const { data, error } = await supabaseClient
+                .from('subcategorias')
+                .insert([{ nombre: nombre.trim(), categoria_id: categoriaId }])
+                .select('*')
+                .single();
+
+            if (error) throw error;
+
+            if (subSelectId === 'prodSubcategoria') {
+                await cargarSubcategoriasEdicion(categoriaId, data.id);
+            } else {
+                const subs = await subcategoriasDe(categoriaId);
+                const select = document.getElementById(subSelectId);
+
+                if (select) {
+                    select.innerHTML = '<option value="">—</option>' +
+                        subs.map(s => `<option value="${s.id}">${escaparTexto(s.nombre)}</option>`).join('');
+                    select.value = String(data.id);
+                }
+            }
+
+            mostrarNotificacion('Subcategoría creada', 'success');
+        } catch (err) {
+            mostrarNotificacion('No se pudo crear: ' + (err.message || 'error'), 'error');
+        }
+    };
 
     // Datos del negocio para el ticket (se guardan en smartpos_config)
     const NEGOCIO = { nombre: 'SmartPOS', documento: '', direccion: '', telefono: '', logo: '' };
@@ -1283,6 +1359,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Convierte los errores técnicos en mensajes sencillos para el usuario
     function mensajeError(err) {
+        const texto = String((err && err.message) || '');
+
+        if (/duplicate key/i.test(texto)) return 'Ya existe un producto con ese código.';
+        if (/row-level security|permission denied|insufficient privilege/i.test(texto)) {
+            return 'No tienes permiso para guardar productos.';
+        }
+        if (/column .* does not exist/i.test(texto)) {
+            const campo = texto.match(/column\s+"?([^\s"]+)"?\s+does not exist/i);
+            return 'Falta el campo "' + (campo ? campo[1] : 'desconocido') + '" en la base de datos. Ejecuta los SQL pendientes.';
+        }
+
+        return texto || 'Algo salió mal.';
+    }
+
+    function mensajeError(err) {
         const texto = String((err && err.message) || err || '');
         console.error('Detalle técnico:', texto);
 
@@ -1419,7 +1510,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cargarProductosAdmin();
             
         } catch (err) { 
-            mostrarNotificacion('No se pudo guardar. ' + mensajeError(err), 'error'); 
+            mostrarNotificacion('No se pudo guardar. ' + mensajeErrorProducto(err), 'error'); 
         }
     };
 
@@ -1528,6 +1619,11 @@ document.addEventListener('DOMContentLoaded', () => {
     window.verProducto = async function (id) {
         const prod = todosLosProductos.find(p => p.id === id);
         if (!prod) return mostrarNotificacion('No se encontró el producto', 'error');
+
+        // Si aún no se cargaron los catálogos, se recargan antes de abrir
+        if (!listaCategorias.length || !listaUMedidas.length) {
+            await cargarDatosIniciales();
+        }
 
         productoEditando = prod;
         imagenQuitada = false;
@@ -1663,7 +1759,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cerrarModalProducto();
             cargarProductosAdmin();
         } catch (err) {
-            mostrarNotificacion('No se pudo guardar. ' + mensajeError(err), 'error');
+            mostrarNotificacion('No se pudo guardar. ' + mensajeErrorProducto(err), 'error');
         }
     };
 
