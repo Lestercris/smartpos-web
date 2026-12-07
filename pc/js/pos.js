@@ -699,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     async function confirmarAbrirCaja() {
-        const monto = parseFloat(document.getElementById('cajaMonto').value) || 0;
+        const monto = numeroEscrito(document.getElementById('cajaMonto').value);
 
         const { error } = await supabaseClient.from('turnos').insert([{
             usuario: nombreUsuario(), monto_inicial: monto, estado: 'ABIERTO'
@@ -715,7 +715,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function confirmarCerrarCaja(montoSistema) {
-        const contado = parseFloat(document.getElementById('cajaMonto').value) || 0;
+        const contado = numeroEscrito(document.getElementById('cajaMonto').value);
         const diferencia = contado - montoSistema;
 
         const { error } = await supabaseClient.from('turnos').update({
@@ -959,7 +959,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!cobroPendiente) return { monto: 0, totalFinal: 0 };
 
         const tipo = document.getElementById('cobroDescuentoTipo').value;
-        const valor = parseFloat(document.getElementById('cobroDescuento').value) || 0;
+        const valor = numeroEscrito(document.getElementById('cobroDescuento').value);
 
         let monto = 0;
         if (tipo === 'PORCENTAJE') monto = cobroPendiente.total * (Math.min(Math.max(valor, 0), 100) / 100);
@@ -969,6 +969,16 @@ document.addEventListener('DOMContentLoaded', () => {
         monto = Number(monto.toFixed(2));
 
         return { monto, totalFinal: Number((cobroPendiente.total - monto).toFixed(2)) };
+    }
+
+    // Acepta importes escritos con coma o con punto
+    function numeroEscrito(valor) {
+        const limpio = String(valor == null ? '' : valor)
+            .replace(',', '.')
+            .replace(/[^0-9.\-]/g, '');
+
+        const numero = parseFloat(limpio);
+        return isNaN(numero) ? 0 : numero;
     }
 
     window.actualizarDescuento = function () {
@@ -990,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const { totalFinal: total } = datosDescuento();
         const caja = document.getElementById('cobroVuelto');
         const boton = document.getElementById('btnConfirmarCobro');
-        const recibido = parseFloat(document.getElementById('cobroRecibido').value) || 0;
+        const recibido = numeroEscrito(document.getElementById('cobroRecibido').value);
 
         if (metodoPago !== 'EFECTIVO') {
             const nombre = metodoPago === 'TARJETA' ? 'tarjeta' : 'transferencia';
@@ -1132,7 +1142,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let vuelto = 0;
 
         if (metodoPago === 'EFECTIVO') {
-            recibido = parseFloat(document.getElementById('cobroRecibido').value) || 0;
+            recibido = numeroEscrito(document.getElementById('cobroRecibido').value);
             if (recibido < total) return mostrarNotificacion(`Faltan $${(total - recibido).toFixed(2)}`, 'error');
             vuelto = recibido - total;
         }
