@@ -1275,3 +1275,12 @@ body.solo-lectura .tab-content .btn-icon,
 body.solo-lectura .admin-actions .btn:not(.btn-danger) {
     display: none !important;
 }
+/* Resumen: etiqueta a la izquierda e importe a la derecha */
+.totals-panel .total-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+}
+.totals-panel .total-row span:first-child { color: #64748b; }
+.totals-panel .total-row span:last-child { text-align: right; }
