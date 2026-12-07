@@ -2124,6 +2124,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ==================== SOLICITUDES / AVISOS ====================
     let solicitudes = [];
+    let solicitudItems = [];
     let autorizacionActual = null;
 
     function autorizacionValida(tipo) {
@@ -2208,6 +2209,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `<div class="sol-resp">${escaparTexto(solicitud.respuesta)}<br><small>— ${escaparTexto(solicitud.atendida_por || '')}</small></div>`
                 : '';
 
+            const itemsHtml = (solicitud.items && solicitud.items.length)
+                ? `<div class="sol-items">${solicitud.items.map(item => `<div class="sol-item">
+                        <span>${escaparTexto(item.nombre || '')}</span><b>${item.cantidad} u.</b>
+                   </div>`).join('')}</div>`
+                : '';
+
             const acciones = esAdminSolicitudes() && solicitud.estado === 'PENDIENTE'
                 ? `<div class="sol-acciones">
                         <textarea id="solResp-${solicitud.id}" rows="1" placeholder="Respuesta para el cajero..."></textarea>
@@ -2241,6 +2248,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <span>${estados[solicitud.estado] || solicitud.estado}</span>
                 </div>
                 ${respuesta}
+                ${itemsHtml}
                 ${acciones}
                 ${botonEjecutar}
             </div>`;
@@ -2248,6 +2256,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     window.abrirSolicitudes = function () {
+        const preview = document.getElementById('solTicketPreview');
+        if (preview) preview.innerHTML = '';
+        solicitudItems = [];
+
         document.getElementById('modalSolicitudes').classList.remove('hidden');
         cargarSolicitudes();
     };
@@ -2256,6 +2268,90 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('modalSolicitudes').classList.add('hidden');
     };
 
+    window.cargarTicketSolicitud = async function () {
+        const contenedor = document.getElementById('solTicketPreview');
+        if (!contenedor) return;
+
+        const texto = document.getElementById('solTicket').value.trim();
+        const numeros = texto.replace(/[^0-9]/g, '');
+
+        if (!numeros) {
+            contenedor.innerHTML = '';
+            solicitudItems = [];
+            return;
+        }
+
+        if (document.getElementById('solTipo').value === 'OTRO') {
+            contenedor.innerHTML = '';
+            solicitudItems = [];
+            return;
+        }
+
+        contenedor.innerHTML = '<p class="empty">Cargando ticket...</p>';
+
+        try {
+            const { data: venta, error } = await supabaseClient
+                .from('ventas')
+                .select(`
+                    id, estado,
+                    venta_detalles ( *, productos (nombre, permite_devolucion) ),
+                    devoluciones ( devolucion_detalles ( producto_id, cantidad ) )
+                `)
+                .eq('id', parseInt(numeros))
+                .single();
+
+            if (error || !venta) throw new Error('Ticket no encontrado');
+
+            const devueltas = {};
+            (venta.devoluciones || []).forEach(dev => {
+                (dev.devolucion_detalles || []).forEach(x => {
+                    devueltas[x.producto_id] = (devueltas[x.producto_id] || 0) + Number(x.cantidad || 0);
+                });
+            });
+
+            const filas = (venta.venta_detalles || []).map(d => {
+                const vendidas = Number(d.cantidad || 0);
+                const devuelta = devueltas[d.producto_id] || 0;
+                return {
+                    producto_id: d.producto_id,
+                    nombre: d.productos ? d.productos.nombre : 'Producto',
+                    vendidas,
+                    devuelta,
+                    disponible: Math.max(0, vendidas - devuelta),
+                    permite: !d.productos || d.productos.permite_devolucion !== false
+                };
+            });
+
+            solicitudItems = filas;
+
+            if (!filas.length) {
+                contenedor.innerHTML = '<p class="empty">Este ticket no tiene productos</p>';
+                return;
+            }
+
+            const esAnulacion = document.getElementById('solTipo').value === 'ANULACION';
+
+            contenedor.innerHTML = `<table>
+                <thead><tr><th>Producto</th><th>Vendidas</th><th>Devueltas</th><th>${esAnulacion ? 'Se anula' : 'Devolver'}</th></tr></thead>
+                <tbody>${filas.map(f => `<tr>
+                    <td>${escaparTexto(f.nombre)}${f.permite ? '' : ' <small>(no devolvible)</small>'}</td>
+                    <td>${f.vendidas}</td>
+                    <td>${f.devuleta}</td>
+                    <td>${esAnulacion
+                        ? `<b>${f.vendidas}</b>`
+                        : (f.permite && f.disponible > 0
+                            ? `<input type="number" class="sol-qty" data-id="${f.producto_id}" data-max="${f.disponible}" min="0" max="${f.disponible}" value="0">`
+                            : '<span style="color:#94a3b8;">—</span>')}</td>
+                </tr>`).join('')}</tbody>
+            </table>
+            <p class="sol-ayuda" style="margin:8px 0 0;">${esAnulacion
+                ? 'Se anulará la venta completa.'
+                : 'Indica cuántas unidades quieres devolver.'}</p>`;
+        } catch (err) {
+            contenedor.innerHTML = '<p class="empty">Ticket no encontrado</p>';
+            solicitudItems = [];
+        }
+    };
     window.enviarSolicitud = async function () {
         if (!window.usuarioActual) return;
 
@@ -2268,11 +2364,48 @@ document.addEventListener('DOMContentLoaded', () => {
         const numeros = ticket.replace(/[^0-9]/g, '');
         const ventaId = numeros ? parseInt(numeros) : null;
 
+        if (tipo !== 'OTRO' && !ventaId) {
+            return mostrarNotificacion('Escribe el número del ticket', 'error');
+        }
+
+        if (tipo !== 'OTRO') {
+            await cargarTicketSolicitud();
+        }
+
+        let items = [];
+
+        if (tipo === 'ANULACION') {
+            items = solicitudItems.map(fila => ({
+                producto_id: fila.producto_id,
+                nombre: fila.nombre,
+                cantidad: fila.vendidas
+            }));
+        } else if (tipo === 'DEVOLUCION') {
+            document.querySelectorAll('#solTicketPreview .sol-qty').forEach(input => {
+                const cantidad = parseInt(input.value) || 0;
+                if (cantidad <= 0) return;
+
+                const fila = solicitudItems.find(f => String(f.producto_id) === String(input.dataset.id));
+                if (fila) {
+                    items.push({
+                        producto_id: fila.producto_id,
+                        nombre: fila.nombre,
+                        cantidad: Math.min(cantidad, Number(input.dataset.max) || cantidad)
+                    });
+                }
+            });
+
+            if (!items.length) {
+                return mostrarNotificacion('Indica cuántas unidades quieres devolver', 'error');
+            }
+        }
+
         try {
             const { error } = await supabaseClient.from('solicitudes').insert([{
                 tipo,
                 venta_id: ventaId,
                 motivo: mensaje,
+                items,
                 creada_por: window.usuarioActual.id,
                 creada_por_nombre: nombreUsuario()
             }]);
@@ -2281,6 +2414,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.getElementById('solMensaje').value = '';
             document.getElementById('solTicket').value = '';
+            document.getElementById('solTicketPreview').innerHTML = '';
+            solicitudItems = [];
+
             mostrarNotificacion('Solicitud enviada al administrador', 'success');
             cargarSolicitudes();
         } catch (err) {
@@ -2932,6 +3068,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td><input type="number" class="input-cantidad dev-qty" data-id="${d.producto_id}" data-max="${d.cantidad_disponible}" min="0" max="${d.cantidad_disponible}" value="0"></td>
             </tr>
         `).join('');
+
+        // Si viene de una autorización, se rellenan las cantidades solicitadas
+        if (autorizacionActual && Array.isArray(autorizacionActual.items)) {
+            autorizacionActual.items.forEach(item => {
+                const input = document.querySelector(`.dev-qty[data-id="${item.producto_id}"]`);
+                if (!input) return;
+
+                const max = Number(input.dataset.max) || 0;
+                input.value = Math.min(Number(item.cantidad) || 0, max);
+            });
+        }
     };
 
     window.cerrarModalDevolucion = function() {

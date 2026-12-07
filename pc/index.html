@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261207u">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207u">
+    <link rel="stylesheet" href="css/styles.css?v=20261207v">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261207v">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -520,7 +520,7 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Tipo</label>
-                        <select id="solTipo">
+                        <select id="solTipo" onchange="cargarTicketSolicitud()">
                             <option value="DEVOLUCION">Devolución</option>
                             <option value="ANULACION">Anulación</option>
                             <option value="OTRO">Otro</option>
@@ -528,9 +528,14 @@
                     </div>
                     <div class="form-field">
                         <label>Ticket (opcional)</label>
-                        <input type="text" id="solTicket" placeholder="Ej: T-000041">
+                        <div class="input-row">
+                            <input type="text" id="solTicket" placeholder="Ej: T-000041" onchange="cargarTicketSolicitud()">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="cargarTicketSolicitud()">Ver ítems</button>
+                        </div>
                     </div>
                 </div>
+
+                <div id="solTicketPreview" class="sol-ticket-preview"></div>
 
                 <div class="form-field mb-20">
                     <label>Mensaje</label>
@@ -763,12 +768,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261207u"></script>
-    <script src="js/auth.js?v=20261207u"></script>
-    <script src="js/offline.js?v=20261207u"></script>
-    <script src="js/pos.js?v=20261207u"></script>
-    <script src="js/realtime.js?v=20261207u"></script>
-    <script src="modulos/ticket/ticket.js?v=20261207u"></script>
-    <script src="js/ventas.js?v=20261207u"></script>
+    <script src="js/db.js?v=20261207v"></script>
+    <script src="js/auth.js?v=20261207v"></script>
+    <script src="js/offline.js?v=20261207v"></script>
+    <script src="js/pos.js?v=20261207v"></script>
+    <script src="js/realtime.js?v=20261207v"></script>
+    <script src="modulos/ticket/ticket.js?v=20261207v"></script>
+    <script src="js/ventas.js?v=20261207v"></script>
 </body>
 </html>
