@@ -290,6 +290,8 @@ const VentasModule = (() => {
         const todoDevuelto = unidadesVendidas > 0 && unidadesDevueltas >= unidadesVendidas;
         const anulada = esAnulada(venta) || todoDevuelto;
 
+        const devuelto = Number(venta.total_devuelto || 0);
+
         document.getElementById('vd-titulo').textContent = 'Venta ' + folio(venta.id);
         document.getElementById('vd-info').innerHTML = `
             <b>Fecha:</b> ${fecha(venta.created_at)}<br>
@@ -297,24 +299,34 @@ const VentasModule = (() => {
             <b>Vendedor:</b> ${escapar(venta.usuario || '-')}<br>
             ${venta.cliente_nombre ? `<b>Cliente:</b> ${escapar(venta.cliente_nombre)}<br>` : ''}
             <b>Pago:</b> ${etiquetaPago(venta.metodo_pago)}${venta.vuelto > 0 ? ` · Vuelto ${dinero(venta.vuelto)}` : ''}<br>
-            <b>Estado:</b> <span class="badge-estado ${anulada ? 'badge-anulada' : 'badge-emitida'}">${anulada ? 'Anulada' : 'Válida'}</span>
+            <b>Estado:</b> <span class="badge-estado ${anulada ? 'badge-anulada' : 'badge-emitida'}">${anulada ? 'Anulada' : 'Válida'}</span>${devuelto > 0 ? ` · <b>Devuelto:</b> ${dinero(devuelto)}` : ''}
         `;
 
+        // Líneas netas: se descuentan las unidades devueltas (igual que el ticket)
         const filas = (detalles || []).map(d => {
             const precio = Number(d.precio_unitario || 0);
-            const cant = Number(d.cantidad || 0);
-            return { nombre: d.productos ? d.productos.nombre : 'Producto eliminado', precio, cant, total: precio * cant };
+            const original = Number(d.cantidad || 0);
+            const devuelta = Number(mapaDevueltos[d.producto_id] || 0);
+            const neta = Math.max(0, original - devuelta);
+
+            return {
+                nombre: d.productos ? d.productos.nombre : 'Producto eliminado',
+                precio,
+                original,
+                devuelta,
+                cant: anulada ? original : neta,
+                total: anulada ? 0 : precio * neta
+            };
         });
 
         const base = filas.reduce((s, f) => s + f.total, 0);
-        const total = Number(venta.total || 0);
+        const total = anulada ? 0 : Number(venta.total || 0);
         const descuento = Number(venta.descuento || 0);
-        const devuelto = Number(venta.total_devuelto || 0);
-        const iva = Math.max(0, total + devuelto - base + descuento);
+        const iva = anulada ? 0 : Math.max(0, total - base + descuento);
 
         document.getElementById('vd-body').innerHTML = filas.length
             ? filas.map(f => `<tr>
-                    <td>${escapar(f.nombre)}</td>
+                    <td>${escapar(f.nombre)}${f.devuelta > 0 ? ` <span class="vd-nota">(${f.devuelta} devuelto${f.devuelta === 1 ? '' : 's'})</span>` : ''}</td>
                     <td class="td-num">${dinero(f.precio)}</td>
                     <td class="td-num">${f.cant}</td>
                     <td class="td-num">${dinero(f.total)}</td>
@@ -335,15 +347,9 @@ const VentasModule = (() => {
             }
         }
 
+        // El importe devuelto ya está descontado en las líneas: solo se informa en la cabecera
         const filaDevuelto = document.getElementById('vd-dev-row');
-        if (filaDevuelto) {
-            if (devuelto > 0) {
-                document.getElementById('vd-dev').textContent = '-' + dinero(devuelto);
-                filaDevuelto.style.display = 'flex';
-            } else {
-                filaDevuelto.style.display = 'none';
-            }
-        }
+        if (filaDevuelto) filaDevuelto.style.display = 'none';
 
         const btnDevolver = document.getElementById('vd-btnDevolver');
         if (btnDevolver) btnDevolver.style.display = anulada ? 'none' : 'inline-flex';
