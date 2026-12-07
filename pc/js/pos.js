@@ -1358,7 +1358,18 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // Convierte los errores técnicos en mensajes sencillos para el usuario
-    function mensajeError(err) {
+    function conTiempoLimite(promesa, ms = 15000) {
+        return Promise.race([
+            promesa,
+            new Promise((_, rechazar) => setTimeout(
+                () => rechazar(new Error('La operación tardó demasiado. Revisa la conexión.')),
+                ms
+            ))
+        ]);
+    }
+
+    // Errores específicos al guardar productos
+    function mensajeErrorProducto(err) {
         const texto = String((err && err.message) || '');
 
         if (/duplicate key/i.test(texto)) return 'Ya existe un producto con ese código.';
@@ -1687,6 +1698,16 @@ document.addEventListener('DOMContentLoaded', () => {
     window.guardarEdicionProducto = async function () {
         if (!productoEditando) return;
 
+        if (!navigator.onLine) {
+            return mostrarNotificacion('Sin conexión: no se puede guardar el producto', 'error');
+        }
+
+        const botonGuardar = document.getElementById('btnGuardarEdicion');
+        if (botonGuardar) {
+            botonGuardar.disabled = true;
+            botonGuardar.textContent = 'Guardando...';
+        }
+
         const nombre = document.getElementById('prodNombre').value.trim();
         const codigo = document.getElementById('prodCodigo').value.trim();
         const precio = parseFloat(document.getElementById('prodPrecio').value);
@@ -1737,29 +1758,54 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             let error;
+
             if (modoDuplicar) {
-                ({ error } = await supabaseClient.from('productos').insert([datos]));
+                const resultado = await conTiempoLimite(supabaseClient.from('productos').insert([datos]));
+                error = resultado.error;
             } else {
-                ({ error } = await supabaseClient.from('productos').update(datos).eq('id', productoEditando.id));
+                const resultado = await conTiempoLimite(
+                    supabaseClient.from('productos').update(datos).eq('id', productoEditando.id)
+                );
+                error = resultado.error;
             }
 
             // Compatibilidad si aún no existe la columna permite_devolucion
             if (error && /permite_devolucion/i.test(String(error.message || ''))) {
                 const { permite_devolucion, ...sinCampo } = datos;
-                if (modoDuplicar) {
-                    ({ error } = await supabaseClient.from('productos').insert([sinCampo]));
-                } else {
-                    ({ error } = await supabaseClient.from('productos').update(sinCampo).eq('id', productoEditando.id));
-                }
+                const reintento = await conTiempoLimite(
+                    modoDuplicar
+                        ? supabaseClient.from('productos').insert([sinCampo])
+                        : supabaseClient.from('productos').update(sinCampo).eq('id', productoEditando.id)
+                );
+                error = reintento.error;
             }
 
             if (error) throw error;
+
+            // Comprobar que el cambio quedó realmente guardado
+            if (!modoDuplicar) {
+                const { data: verificado } = await supabaseClient
+                    .from('productos')
+                    .select('id,nombre,precio,stock')
+                    .eq('id', productoEditando.id)
+                    .single();
+
+                if (!verificado || verificado.nombre !== nombre) {
+                    throw new Error('La base de datos no confirmó el cambio. Inténtalo otra vez.');
+                }
+            }
 
             mostrarNotificacion(modoDuplicar ? 'Producto duplicado' : 'Producto guardado', 'success');
             cerrarModalProducto();
             cargarProductosAdmin();
         } catch (err) {
             mostrarNotificacion('No se pudo guardar. ' + mensajeErrorProducto(err), 'error');
+        } finally {
+            const botonGuardar = document.getElementById('btnGuardarEdicion');
+            if (botonGuardar) {
+                botonGuardar.disabled = false;
+                botonGuardar.textContent = 'Guardar cambios';
+            }
         }
     };
 

@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261208i">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208i">
+    <link rel="stylesheet" href="css/styles.css?v=20261208j">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208j">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -711,6 +711,7 @@
         <!-- MODAL DE PRODUCTO (VER / EDITAR) -->
         <div class="modal-overlay hidden" id="modalProducto">
             <div class="modal-box" style="max-width: 820px;">
+                <button type="button" class="modal-close" onclick="cerrarModalProducto()" aria-label="Cerrar">✕</button>
                 <h2 id="prodModalTitulo">Ver y editar producto</h2>
 
                 <div class="prod-grid">
@@ -752,7 +753,7 @@
                 <div class="modal-actions">
                     <button class="btn btn-secondary" onclick="cerrarModalProducto()">Cancelar</button>
                     <button class="btn btn-secondary" id="btnDuplicarProducto" onclick="duplicarProducto()">⧉ Duplicar</button>
-                    <button class="btn btn-primary" onclick="guardarEdicionProducto()">Guardar cambios</button>
+                    <button class="btn btn-primary" id="btnGuardarEdicion" onclick="guardarEdicionProducto()">Guardar cambios</button>
                 </div>
             </div>
         </div>
@@ -790,12 +791,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261208i"></script>
-    <script src="js/auth.js?v=20261208i"></script>
-    <script src="js/offline.js?v=20261208i"></script>
-    <script src="js/pos.js?v=20261208i"></script>
-    <script src="js/realtime.js?v=20261208i"></script>
-    <script src="modulos/ticket/ticket.js?v=20261208i"></script>
-    <script src="js/ventas.js?v=20261208i"></script>
+    <script src="js/db.js?v=20261208j"></script>
+    <script src="js/auth.js?v=20261208j"></script>
+    <script src="js/offline.js?v=20261208j"></script>
+    <script src="js/pos.js?v=20261208j"></script>
+    <script src="js/realtime.js?v=20261208j"></script>
+    <script src="modulos/ticket/ticket.js?v=20261208j"></script>
+    <script src="js/ventas.js?v=20261208j"></script>
 </body>
 </html>
