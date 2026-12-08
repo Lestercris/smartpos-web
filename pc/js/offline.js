@@ -1,7 +1,7 @@
 // SmartPOS · Modo offline (IndexedDB + cola de ventas + sincronización)
 const Offline = (() => {
     const DB_NOMBRE = 'smartpos-offline';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
 
     let dbPromise = null;
     let sincronizando = false;
@@ -19,6 +19,7 @@ const Offline = (() => {
                 if (!db.objectStoreNames.contains('productos')) db.createObjectStore('productos', { keyPath: 'id' });
                 if (!db.objectStoreNames.contains('pendientes')) db.createObjectStore('pendientes', { keyPath: 'localId', autoIncrement: true });
                 if (!db.objectStoreNames.contains('datos')) db.createObjectStore('datos', { keyPath: 'clave' });
+                if (!db.objectStoreNames.contains('operaciones')) db.createObjectStore('operaciones', { keyPath: 'localId', autoIncrement: true });
             };
 
             peticion.onsuccess = () => resolver(peticion.result);
@@ -111,7 +112,38 @@ const Offline = (() => {
     }
 
     async function contarPendientes() {
-        try { return (await pendientes()).length; } catch (err) { return 0; }
+        try {
+            return (await pendientes()).length + (await operacionesPendientes()).length;
+        } catch (err) {
+            return 0;
+        }
+    }
+
+    // ---------- Cola de operaciones (stock, compras, clientes) ----------
+    async function encolarOperacion(operacion) {
+        try {
+            const store = await almacen('operaciones', 'readwrite');
+            return await pedir(store.add({ ...operacion, fecha: new Date().toISOString() }));
+        } catch (err) {
+            console.warn('Offline: no se pudo encolar la operación', err);
+            return null;
+        }
+    }
+
+    async function operacionesPendientes() {
+        try { return await todos('operaciones'); } catch (err) { return []; }
+    }
+
+    async function ajustarStock(productoId, delta) {
+        try {
+            const producto = await leer('productos', productoId);
+            if (producto) {
+                producto.stock = Number(producto.stock || 0) + Number(delta || 0);
+                await guardar('productos', producto);
+            }
+        } catch (err) {
+            console.warn('Offline: no se pudo ajustar el stock local', err);
+        }
     }
 
     // ---------- Sincronización ----------
@@ -169,6 +201,63 @@ const Offline = (() => {
         return ventaId;
     }
 
+    async function enviarOperacion(operacion) {
+        if (operacion.tipo === 'PRODUCTO_CREAR') {
+            const { data, error } = await supabaseClient
+                .from('productos')
+                .insert([operacion.datos])
+                .select('*')
+                .single();
+
+            if (error) throw error;
+
+            await borrar('productos', operacion.tempId);
+            await guardar('productos', data);
+            return;
+        }
+
+        if (operacion.tipo === 'PRODUCTO_EDITAR') {
+            const { error } = await supabaseClient
+                .from('productos')
+                .update(operacion.datos)
+                .eq('id', operacion.producto_id);
+
+            if (error) throw error;
+
+            const producto = await leer('productos', operacion.producto_id);
+            if (producto) {
+                await guardar('productos', { ...producto, ...operacion.datos });
+            }
+            return;
+        }
+
+        if (operacion.tipo === 'MOVIMIENTO_STOCK') {
+            const { error } = await supabaseClient.rpc('registrar_movimiento_stock', {
+                p_producto_id: operacion.producto_id,
+                p_tipo: operacion.movimiento,
+                p_cantidad: operacion.cantidad,
+                p_motivo: operacion.motivo || null,
+                p_usuario: operacion.usuario || null
+            });
+            if (error) throw error;
+            return;
+        }
+
+        if (operacion.tipo === 'COMPRA') {
+            const { error } = await supabaseClient.rpc('registrar_compra', {
+                p_proveedor_id: operacion.proveedor_id,
+                p_numero_factura: operacion.factura || null,
+                p_notas: operacion.notas || null,
+                p_usuario: operacion.usuario || null,
+                p_items: operacion.items
+            });
+            if (error) throw error;
+            return;
+        }
+
+        throw new Error('Operación desconocida: ' + operacion.tipo);
+    }
+
     async function sincronizar() {
         if (sincronizando || !navigator.onLine || typeof supabaseClient === 'undefined') {
             return { enviadas: 0, fallidas: 0 };
@@ -177,8 +266,24 @@ const Offline = (() => {
         sincronizando = true;
         let enviadas = 0;
         let fallidas = 0;
+        let operacionesEnviadas = 0;
 
         try {
+            // Primero stock/compras: así las ventas ven el stock correcto
+            const operaciones = await operacionesPendientes();
+
+            for (const operacion of operaciones) {
+                try {
+                    await enviarOperacion(operacion);
+                    await borrar('operaciones', operacion.localId);
+                    operacionesEnviadas++;
+                } catch (error) {
+                    console.warn('Offline: no se pudo enviar la operación', operacion.localId, error);
+                    fallidas++;
+                    break;
+                }
+            }
+
             const cola = await pendientes();
 
             for (const venta of cola) {
@@ -198,11 +303,15 @@ const Offline = (() => {
             actualizarBadge();
         }
 
-        if (enviadas > 0 && typeof window.mostrarNotificacion === 'function') {
-            window.mostrarNotificacion(`${enviadas} venta(s) sincronizada(s)`, 'success');
+        if ((enviadas > 0 || operacionesEnviadas > 0) && typeof window.mostrarNotificacion === 'function') {
+            window.mostrarNotificacion(`${enviadas} venta(s) y ${operacionesEnviadas} operación(es) sincronizadas`, 'success');
         }
 
-        return { enviadas, fallidas };
+        if (operacionesEnviadas > 0) {
+            window.dispatchEvent(new Event('offline-sincronizado'));
+        }
+
+        return { enviadas, fallidas, operacionesEnviadas };
     }
 
     // ---------- Indicador ----------
@@ -254,6 +363,9 @@ const Offline = (() => {
         descontarStock,
         encolarVenta,
         pendientes,
-        contarPendientes
+        contarPendientes,
+        encolarOperacion,
+        operacionesPendientes,
+        ajustarStock
     };
 })();

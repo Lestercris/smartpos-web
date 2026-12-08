@@ -238,10 +238,26 @@ const VentasModule = (() => {
 
         try {
             ventas = await traerVentas(rangoActual.desde, rangoActual.hasta);
+
+            if (typeof Offline !== 'undefined') {
+                Offline.guardarDatos('ventas', ventas);
+            }
+
             pagina = 1;
             renderKPIs();
             await renderTabla();
         } catch (err) {
+            const cache = (typeof Offline !== 'undefined') ? await Offline.obtenerDatos('ventas') : null;
+
+            if (cache && cache.length) {
+                ventas = cache;
+                pagina = 1;
+                renderKPIs();
+                await renderTabla();
+                toast('Sin conexión: mostrando el último histórico guardado', 'success');
+                return;
+            }
+
             ventas = [];
             renderKPIs();
             tbody.innerHTML = `<tr><td colspan="9" class="empty" style="color:#dc2626;">No se pudieron cargar las ventas</td></tr>`;

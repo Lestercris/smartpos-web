@@ -42,6 +42,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         window.addEventListener('online', sincronizarTurnoLocal);
+        window.addEventListener('offline-sincronizado', () => {
+            cargarCatalogoOffline();
+            cargarProductosAdmin();
+            cargarAvisoStock();
+        });
         if (navigator.onLine) sincronizarTurnoLocal();
 
         const params = new URLSearchParams(window.location.search);
@@ -73,10 +78,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Guarda el catálogo en el navegador para poder vender sin conexión
     async function cargarCatalogoOffline() {
         try {
-            const { data } = await supabaseClient
-                .from('productos')
-                .select(`*, categorias (nombre), proveedores (nombre), unidades_medida (abreviatura)`)
-                .order('nombre');
+            const { data } = await conTiempoLimite(
+                supabaseClient
+                    .from('productos')
+                    .select(`*, categorias (nombre), proveedores (nombre), unidades_medida (abreviatura)`)
+                    .order('nombre'),
+                8000
+            );
 
             if (data) await Offline.guardarProductos(data);
         } catch (err) {
@@ -777,13 +785,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function cargarDatosIniciales() {
         try {
-            const [resCat, resProv, resUbi, resUMed, resTipoDoc] = await Promise.all([
-                supabaseClient.from('categorias').select('*').order('nombre'),
-                supabaseClient.from('proveedores').select('*').order('nombre'),
-                supabaseClient.from('ubicaciones').select('*').order('nombre'),
-                supabaseClient.from('unidades_medida').select('*').order('nombre'),
-                supabaseClient.from('tipos_documento').select('*').order('abreviatura')
-            ]);
+            const [resCat, resProv, resUbi, resUMed, resTipoDoc] = await conTiempoLimite(
+                Promise.all([
+                    supabaseClient.from('categorias').select('*').order('nombre'),
+                    supabaseClient.from('proveedores').select('*').order('nombre'),
+                    supabaseClient.from('ubicaciones').select('*').order('nombre'),
+                    supabaseClient.from('unidades_medida').select('*').order('nombre'),
+                    supabaseClient.from('tipos_documento').select('*').order('abreviatura')
+                ]),
+                8000
+            );
 
             if (resCat.error) throw resCat.error;
 
@@ -882,11 +893,14 @@ document.addEventListener('DOMContentLoaded', () => {
         let data = null;
 
         try {
-            const respuesta = await supabaseClient.from('turnos')
-                .select('*')
-                .eq('estado', 'ABIERTO')
-                .order('fecha_apertura', { ascending: false })
-                .limit(1);
+            const respuesta = await conTiempoLimite(
+                supabaseClient.from('turnos')
+                    .select('*')
+                    .eq('estado', 'ABIERTO')
+                    .order('fecha_apertura', { ascending: false })
+                    .limit(1),
+                5000
+            );
 
             if (respuesta.error) throw respuesta.error;
 
@@ -1135,7 +1149,10 @@ document.addEventListener('DOMContentLoaded', () => {
         let producto = null;
 
         try {
-            const { data, error } = await supabaseClient.from('productos').select('*').eq('codigo', codigo).limit(1);
+            const { data, error } = await conTiempoLimite(
+                supabaseClient.from('productos').select('*').eq('codigo', codigo).limit(1),
+                6000
+            );
             if (!error && data && data.length) producto = data[0];
         } catch (err) {
             /* sin conexión: se busca en la copia local */
@@ -1144,6 +1161,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!producto && typeof Offline !== 'undefined') producto = await Offline.productoPorCodigo(codigo);
 
         if (!producto) { inputCode.classList.add('input-error'); setTimeout(() => inputCode.classList.remove('input-error'), 800); inputCode.value = ''; return; }
+
+        if (producto.pendiente_sync || Number(producto.id) < 0) {
+            inputCode.classList.add('input-error');
+            setTimeout(() => inputCode.classList.remove('input-error'), 800);
+            inputCode.value = '';
+            return mostrarNotificacion('Este producto estará disponible al sincronizar', 'error');
+        }
         if (producto.activo === false) {
             inputCode.classList.add('input-error');
             setTimeout(() => inputCode.classList.remove('input-error'), 800);
@@ -1525,6 +1549,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        let ventaGuardada = false;
+
         try {
             if (boton) boton.disabled = true;
             mostrarNotificacion('Cobrando...', 'success');
@@ -1534,6 +1560,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 p_items: items.map(item => ({ id: item.id, cantidad: item.cantidad }))
             });
             if (error) throw error;
+            ventaGuardada = true;
 
             // Guarda la forma de pago y el total real cobrado (con IVA).
             // Si la función nueva aún no está instalada, se usa la anterior.
@@ -1626,6 +1653,15 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (!document.getElementById('admin-view').classList.contains('hidden')) cargarProductosAdmin();
         } catch (err) {
+            const texto = String((err && err.message) || '');
+            const esRed = /failed to fetch|network|load failed|timeout|tardó|fetch/i.test(texto);
+
+            if (esRed && !ventaGuardada && typeof Offline !== 'undefined') {
+                // El servidor no respondió: se guarda la venta para enviarla luego
+                await cobrarSinConexion({ items, subtotal, iva, total, descuento, clienteId, clienteNombre, recibido, vuelto, tipoComprobante });
+                return;
+            }
+
             mostrarNotificacion('No se pudo cobrar. ' + mensajeError(err), 'error');
         } finally {
             if (boton) boton.disabled = false;
@@ -1688,18 +1724,43 @@ document.addEventListener('DOMContentLoaded', () => {
         const tbody = document.getElementById('productTableBody'); if (!tbody) return;
         tbody.innerHTML = '<tr><td colspan="14" class="empty">Cargando...</td></tr>';
 
-        // Sin conexión: se muestra el catálogo guardado en el navegador
         const sinRed = (typeof navigator !== 'undefined' && navigator.onLine === false);
-        if (sinRed && typeof Offline !== 'undefined') {
-            todosLosProductos = await Offline.productosCache();
-            filtrarProductos();
-            return;
+
+        if (!sinRed) {
+            try {
+                const { data, error } = await conTiempoLimite(
+                    supabaseClient
+                        .from('productos')
+                        .select(`*, categorias (nombre), proveedores (nombre), unidades_medida (abreviatura)`)
+                        .order('nombre'),
+                    8000
+                );
+
+                if (error) throw error;
+
+                todosLosProductos = data || [];
+
+                if (typeof Offline !== 'undefined') {
+                    Offline.guardarProductos(todosLosProductos);
+                }
+
+                filtrarProductos();
+                return;
+            } catch (err) {
+                /* sin respuesta: se usa la copia local */
+            }
         }
 
-        const { data, error } = await supabaseClient.from('productos').select(`*, categorias (nombre), proveedores (nombre), unidades_medida (abreviatura)`).order('nombre');
-        if (error) return tbody.innerHTML = '<tr><td colspan="14" class="empty" style="color:red;">Error</td></tr>';
-        todosLosProductos = data || [];
-        filtrarProductos();
+        if (typeof Offline !== 'undefined') {
+            todosLosProductos = await Offline.productosCache();
+
+            if (todosLosProductos && todosLosProductos.length) {
+                filtrarProductos();
+                return;
+            }
+        }
+
+        tbody.innerHTML = '<tr><td colspan="14" class="empty" style="color:#b91c1c;">Sin conexión y sin copia local de productos</td></tr>';
     };
 
     window.filtrarProductos = function() {
@@ -1730,6 +1791,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const hoyISO = new Date().toISOString().slice(0, 10);
                 const marcadoRetirar = prod.a_retirar === true || (prod.fecha_vencimiento && prod.fecha_vencimiento < hoyISO);
                 const etiquetaRetirar = marcadoRetirar ? ' <span class="badge-retirar">A RETIRAR</span>' : '';
+                const etiquetaPendiente = prod.pendiente_sync
+                    ? ' <span class="badge-retirar" style="background:#fef3c7;color:#92400e;">Pendiente</span>'
+                    : '';
                 const tr = document.createElement('tr');
                 if (oculto) tr.className = 'fila-oculta';
                 const tdImg = document.createElement('td');
@@ -1745,7 +1809,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : `<button class="btn-icon btn-danger" title="Quitar del listado" onclick="eliminarProducto(${prod.id})">🗑️</button>`;
 
                 tr.innerHTML = `
-                    <td>${prod.codigo}</td><td>${escaparTexto(prod.nombre)}${etiquetaRetirar}</td><td>${prod.categorias ? prod.categorias.nombre : '-'}</td><td>${prod.unidades_medida ? prod.unidades_medida.abreviatura : '-'}</td><td>${prod.stock_minimo || 0}</td><td style="font-weight:bold; color:${prod.stock <= prod.stock_minimo ? 'red' : 'green'}">${prod.stock}</td><td>$${pC.toFixed(2)}</td><td>$${pV.toFixed(2)}</td><td style="color: ${prod.aplica_iva ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prod.aplica_iva ? Number((IVA_RATE * 100).toFixed(2)) + '%' : 'No'}</td><td>$${margen.toFixed(2)}</td><td>${pct}%</td><td>${prod.proveedores ? prod.proveedores.nombre : '-'}</td><td class="td-acciones"><button class="btn-icon btn-stock" title="Entrada / salida de stock" onclick="abrirModalStock(${prod.id})">📦</button><button class="btn-icon btn-ver" title="Ver y editar" onclick="verProducto(${prod.id})">✏️</button>${botonFinal}</td>`;
+                    <td>${prod.codigo}</td><td>${escaparTexto(prod.nombre)}${etiquetaRetirar}${etiquetaPendiente}</td><td>${prod.categorias ? prod.categorias.nombre : '-'}</td><td>${prod.unidades_medida ? prod.unidades_medida.abreviatura : '-'}</td><td>${prod.stock_minimo || 0}</td><td style="font-weight:bold; color:${prod.stock <= prod.stock_minimo ? 'red' : 'green'}">${prod.stock}</td><td>$${pC.toFixed(2)}</td><td>$${pV.toFixed(2)}</td><td style="color: ${prod.aplica_iva ? '#16a34a' : '#dc2626'}; font-weight:bold;">${prod.aplica_iva ? Number((IVA_RATE * 100).toFixed(2)) + '%' : 'No'}</td><td>$${margen.toFixed(2)}</td><td>${pct}%</td><td>${prod.proveedores ? prod.proveedores.nombre : '-'}</td><td class="td-acciones"><button class="btn-icon btn-stock" title="Entrada / salida de stock" onclick="abrirModalStock(${prod.id})">📦</button><button class="btn-icon btn-ver" title="Ver y editar" onclick="verProducto(${prod.id})">✏️</button>${botonFinal}</td>`;
                 tr.insertBefore(tdImg, tr.firstChild); tbody.appendChild(tr);
             });
         }
@@ -1770,6 +1834,44 @@ document.addEventListener('DOMContentLoaded', () => {
         const fecha_vencimiento = document.getElementById('newVencimiento').value || null;
         
         if (!codigo || !nombre || isNaN(pVenta) || isNaN(stock)) return mostrarNotificacion('Completa los campos obligatorios', 'error');
+
+        // Sin conexión: se crea en local y se sincroniza al volver internet
+        if (!navigator.onLine && typeof Offline !== 'undefined') {
+            if (todosLosProductos.some(p => String(p.codigo) === codigo)) {
+                return mostrarNotificacion('Ya existe un producto con ese código', 'error');
+            }
+
+            const tempId = -Date.now();
+            const datos = {
+                codigo, nombre, precio: pVenta, precio_compra: pCompra,
+                stock, stock_minimo: stockMin, proveedor_id, categoria_id,
+                subcategoria_id, unidad_medida_id, ubicacion_id,
+                aplica_iva, permite_devolucion, fecha_vencimiento, imagen_url: null
+            };
+
+            const categoria = listaCategorias.find(c => String(c.id) === String(categoria_id));
+            const proveedor = listaProveedores.find(p => String(p.id) === String(proveedor_id));
+            const unidad = listaUMedidas.find(u => String(u.id) === String(unidad_medida_id));
+
+            const producto = {
+                ...datos,
+                id: tempId,
+                activo: true,
+                pendiente_sync: true,
+                categorias: categoria ? { nombre: categoria.nombre } : null,
+                proveedores: proveedor ? { nombre: proveedor.nombre } : null,
+                unidades_medida: unidad ? { abreviatura: unidad.abreviatura } : null
+            };
+
+            todosLosProductos.push(producto);
+            await Offline.guardarProductos([producto]);
+            await Offline.encolarOperacion({ tipo: 'PRODUCTO_CREAR', tempId, datos });
+
+            limpiarFormularios();
+            cargarProductosAdmin();
+            mostrarNotificacion('Producto guardado sin conexión. Se sincronizará.', 'success');
+            return;
+        }
         
         try {
             mostrarNotificacion('Guardando...', 'success');
@@ -1915,6 +2017,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const prod = todosLosProductos.find(p => p.id === id);
         if (!prod) return mostrarNotificacion('No se encontró el producto', 'error');
 
+        if (prod.pendiente_sync || Number(prod.id) < 0) {
+            return mostrarNotificacion('Espera a que se sincronice para editar este producto', 'error');
+        }
+
         // Si aún no se cargaron los catálogos, se recargan antes de abrir
         if (!listaCategorias.length || !listaUMedidas.length) {
             await cargarDatosIniciales();
@@ -2010,6 +2116,55 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!nombre || !codigo || isNaN(precio) || isNaN(stock)) {
             return mostrarNotificacion('Completa nombre, código, precio y stock', 'error');
+        }
+
+        // Sin conexión: se guarda en local y se sincroniza después
+        if (!navigator.onLine && typeof Offline !== 'undefined') {
+            const datos = {
+                nombre,
+                codigo,
+                precio,
+                precio_compra: precioCompra,
+                stock,
+                stock_minimo: stockMin,
+                categoria_id: document.getElementById('prodCategoria').value || null,
+                subcategoria_id: document.getElementById('prodSubcategoria').value || null,
+                proveedor_id: document.getElementById('prodProveedor').value || null,
+                unidad_medida_id: document.getElementById('prodMedida').value || null,
+                ubicacion_id: document.getElementById('prodUbicacion').value || null,
+                aplica_iva: document.getElementById('prodAplicaIva').checked,
+                permite_devolucion: document.getElementById('prodPermiteDevolucion').checked,
+                fecha_vencimiento: document.getElementById('prodVencimiento').value || null,
+                imagen_url: imagenQuitada ? null : (productoEditando.imagen_url || null)
+            };
+
+            if (modoDuplicar) {
+                if (todosLosProductos.some(p => String(p.codigo) === codigo)) {
+                    return mostrarNotificacion('Ya existe un producto con ese código', 'error');
+                }
+
+                const tempId = -Date.now();
+                const producto = { ...datos, id: tempId, activo: true, pendiente_sync: true };
+
+                todosLosProductos.push(producto);
+                await Offline.guardarProductos([producto]);
+                await Offline.encolarOperacion({ tipo: 'PRODUCTO_CREAR', tempId, datos });
+            } else {
+                const producto = { ...productoEditando, ...datos, pendiente_sync: true };
+                const indice = todosLosProductos.findIndex(p => p.id === productoEditando.id);
+
+                if (indice >= 0) todosLosProductos[indice] = producto;
+
+                await Offline.guardarProductos([producto]);
+                await Offline.encolarOperacion({ tipo: 'PRODUCTO_EDITAR', producto_id: productoEditando.id, datos });
+            }
+
+            cerrarModalProducto();
+            cargarProductosAdmin();
+            mostrarNotificacion(modoDuplicar
+                ? 'Producto duplicado sin conexión. Se sincronizará.'
+                : 'Cambios guardados sin conexión. Se sincronizarán.', 'success');
+            return;
         }
 
         try {
@@ -2200,55 +2355,52 @@ document.addEventListener('DOMContentLoaded', () => {
         const motivo = document.getElementById('stockMotivo').value.trim();
         const id = stockProducto.id;
 
+        const guardarOffline = async () => {
+            await Offline.encolarOperacion({
+                tipo: 'MOVIMIENTO_STOCK',
+                movimiento: tipoStock,
+                producto_id: id,
+                cantidad,
+                motivo: motivo || null,
+                usuario: nombreUsuario()
+            });
+
+            await Offline.ajustarStock(id, tipoStock === 'ENTRADA' ? cantidad : -cantidad);
+
+            mostrarNotificacion('Movimiento guardado sin conexión. Se sincronizará.', 'success');
+            cerrarModalStock();
+            cargarProductosAdmin();
+        };
+
+        if (!navigator.onLine && typeof Offline !== 'undefined') {
+            return guardarOffline();
+        }
+
         try {
             mostrarNotificacion('Guardando...', 'success');
 
-            const { data: sesion, error: errorSesion } = await supabaseClient.auth.getSession();
-            if (errorSesion || !sesion || !sesion.session) {
-                return mostrarNotificacion('Tu sesión caducó. Cierra sesión y vuelve a entrar.', 'error');
-            }
+            const { error } = await conTiempoLimite(
+                supabaseClient.rpc('registrar_movimiento_stock', {
+                    p_producto_id: id,
+                    p_tipo: tipoStock,
+                    p_cantidad: cantidad,
+                    p_motivo: motivo || null,
+                    p_usuario: nombreUsuario()
+                }),
+                8000
+            );
 
-            const { data: actual, error: errorLectura } = await supabaseClient
-                .from('productos')
-                .select('stock')
-                .eq('id', id)
-                .single();
-            if (errorLectura) throw errorLectura;
+            if (error) throw error;
 
-            const fila = Array.isArray(actual) ? actual[0] : actual;
-            const stockAnterior = Number(fila && fila.stock != null ? fila.stock : stockProducto.stock) || 0;
-            const stockNuevo = tipoStock === 'ENTRADA' ? stockAnterior + cantidad : stockAnterior - cantidad;
-
-            if (stockNuevo < 0) {
-                return mostrarNotificacion(`Solo hay ${stockAnterior} unidades`, 'error');
-            }
-
-            const { error: errorStock } = await supabaseClient
-                .from('productos')
-                .update({ stock: stockNuevo })
-                .eq('id', id);
-            if (errorStock) throw errorStock;
-
-            const { error: errorMovimiento } = await supabaseClient.from('movimientos_stock').insert([{
-                producto_id: id,
-                tipo: tipoStock,
-                cantidad,
-                stock_anterior: stockAnterior,
-                stock_nuevo: stockNuevo,
-                motivo: motivo || null,
-                usuario: nombreUsuario()
-            }]);
-
-            if (errorMovimiento) {
-                console.warn('No se pudo guardar el movimiento:', errorMovimiento.message);
-                mostrarNotificacion(`Stock: ${stockAnterior} → ${stockNuevo}. No se pudo guardar en el historial.`, 'error');
-            } else {
-                mostrarNotificacion(`Stock: ${stockAnterior} → ${stockNuevo}`, 'success');
-            }
-
+            mostrarNotificacion('Stock actualizado', 'success');
             cerrarModalStock();
             cargarProductosAdmin();
         } catch (err) {
+            const texto = String((err && err.message) || '');
+            if (typeof Offline !== 'undefined' && /failed to fetch|network|load failed|tardó|timeout|fetch/i.test(texto)) {
+                return guardarOffline();
+            }
+
             mostrarNotificacion('No se pudo guardar. ' + mensajeError(err), 'error');
         }
     };
@@ -2408,21 +2560,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const factura = document.getElementById('compraFactura').value.trim();
         const notas = document.getElementById('compraNotas').value.trim();
 
-        try {
-            mostrarNotificacion('Guardando compra...', 'success');
-
-            const { data, error } = await supabaseClient.rpc('registrar_compra', {
-                p_proveedor_id: proveedor,
-                p_numero_factura: factura || null,
-                p_notas: notas || null,
-                p_usuario: nombreUsuario(),
-                p_items: lineasCompra.map(linea => ({ id: linea.id, cantidad: linea.cantidad, costo: linea.costo }))
-            });
-
-            if (error) throw error;
-
-            mostrarNotificacion(`Compra #${data} registrada. Stock actualizado.`, 'success');
-
+        const limpiarFormulario = () => {
             lineasCompra = [];
             renderLineasCompra();
 
@@ -2432,11 +2570,62 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const selProveedor = document.getElementById('compraProveedor');
             if (selProveedor) selProveedor.value = '';
+        };
+
+        const guardarOffline = async () => {
+            await Offline.encolarOperacion({
+                tipo: 'COMPRA',
+                proveedor_id: proveedor,
+                factura: factura || null,
+                notas: notas || null,
+                usuario: nombreUsuario(),
+                items: lineasCompra.map(linea => ({ id: linea.id, cantidad: linea.cantidad, costo: linea.costo }))
+            });
+
+            for (const linea of lineasCompra) {
+                await Offline.ajustarStock(linea.id, linea.cantidad);
+            }
+
+            mostrarNotificacion('Compra guardada sin conexión. Se sincronizará.', 'success');
+            limpiarFormulario();
+            cargarCompras();
+            cargarProductosAdmin();
+        };
+
+        if (!navigator.onLine && typeof Offline !== 'undefined') {
+            return guardarOffline();
+        }
+
+        try {
+            mostrarNotificacion('Guardando compra...', 'success');
+
+            const { data, error } = await conTiempoLimite(
+                supabaseClient.rpc('registrar_compra', {
+                    p_proveedor_id: proveedor,
+                    p_numero_factura: factura || null,
+                    p_notas: notas || null,
+                    p_usuario: nombreUsuario(),
+                    p_items: lineasCompra.map(linea => ({ id: linea.id, cantidad: linea.cantidad, costo: linea.costo }))
+                }),
+                10000
+            );
+
+            if (error) throw error;
+
+            mostrarNotificacion(`Compra #${data} registrada. Stock actualizado.`, 'success');
+
+            limpiarFormulario();
 
             cargarCompras();
             cargarProductosAdmin();
             cargarCatalogoOffline();
         } catch (err) {
+            const texto = String((err && err.message) || '');
+
+            if (typeof Offline !== 'undefined' && /failed to fetch|network|load failed|tardó|timeout|fetch/i.test(texto)) {
+                return guardarOffline();
+            }
+
             mostrarNotificacion('No se pudo guardar. ' + mensajeError(err), 'error');
         }
     };
