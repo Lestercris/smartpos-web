@@ -27,15 +27,139 @@
         if (boton) boton.textContent = mostrar ? '🙈' : '👁️';
     };
 
-    function mostrarLogin(mensaje) {
+    // ---------- PIN offline (solo para entrar sin internet) ----------
+    const PINES_KEY = 'smartpos_pines';
+
+    function leerPines() {
+        try { return JSON.parse(localStorage.getItem(PINES_KEY) || '{}'); } catch (err) { return {}; }
+    }
+
+    function guardarPines(pines) {
+        try { localStorage.setItem(PINES_KEY, JSON.stringify(pines)); } catch (err) { /* sin espacio */ }
+    }
+
+    function pinDe(email) {
+        const pines = leerPines();
+        return pines[String(email || '').toLowerCase()] || null;
+    }
+
+    function saltAleatoria() {
+        const bytes = new Uint8Array(16);
+
+        if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(bytes);
+        } else {
+            for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+
+        return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function hashPin(pin, salt) {
+        if (!window.crypto || !window.crypto.subtle) {
+            throw new Error('Este navegador no permite guardar el PIN');
+        }
+
+        const encoder = new TextEncoder();
+        const clave = await window.crypto.subtle.importKey(
+            'raw', encoder.encode(pin), 'PBKDF2', false, ['deriveBits']
+        );
+
+        const bits = await window.crypto.subtle.deriveBits(
+            { name: 'PBKDF2', salt: encoder.encode(salt), iterations: 120000, hash: 'SHA-256' },
+            clave,
+            256
+        );
+
+        return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    window.abrirModalPin = function () {
+        if (!window.usuarioActual) return;
+
+        document.getElementById('pinNuevo').value = '';
+        document.getElementById('pinRepetir').value = '';
+        document.getElementById('pinError').style.display = 'none';
+        document.getElementById('modalPin').classList.remove('hidden');
+    };
+
+    window.cerrarModalPin = function () {
+        document.getElementById('modalPin').classList.add('hidden');
+    };
+
+    window.guardarPinOffline = async function () {
+        const pin = document.getElementById('pinNuevo').value.trim();
+        const repetir = document.getElementById('pinRepetir').value.trim();
+        const errorEl = document.getElementById('pinError');
+
+        const mostrarError = (texto) => {
+            errorEl.textContent = texto;
+            errorEl.style.display = 'block';
+        };
+
+        if (!/^\d{4,6}$/.test(pin)) return mostrarError('El PIN debe tener entre 4 y 6 dígitos.');
+        if (pin !== repetir) return mostrarError('Los PIN no coinciden.');
+
+        try {
+            const salt = saltAleatoria();
+            const hash = await hashPin(pin, salt);
+            const email = String(window.usuarioActual.email || '').toLowerCase();
+
+            if (!email) return mostrarError('Tu usuario no tiene correo asociado.');
+
+            const pines = leerPines();
+            pines[email] = {
+                id: window.usuarioActual.id,
+                nombre: window.usuarioActual.nombre,
+                rol: window.usuarioActual.rol,
+                permisos: window.usuarioActual.permisos || {},
+                email,
+                salt,
+                hash,
+                actualizado: Date.now()
+            };
+
+            guardarPines(pines);
+            cerrarModalPin();
+
+            if (typeof window.mostrarNotificacion === 'function') {
+                window.mostrarNotificacion('PIN guardado para entrar sin conexión', 'success');
+            }
+        } catch (err) {
+            mostrarError(err.message || 'No se pudo guardar el PIN.');
+        }
+    };
+
+    function mostrarLogin(mensaje, email) {
         if (loginView) loginView.classList.remove('hidden');
         if (userChip) userChip.classList.add('hidden');
+
+        const sinRed = typeof navigator !== 'undefined' && navigator.onLine === false;
+        const label = document.getElementById('loginPasswordLabel');
+        const hint = document.querySelector('.login-hint');
+
+        if (sinRed) {
+            if (label) label.textContent = 'PIN (sin conexión)';
+            if (campoPassword) {
+                campoPassword.placeholder = '••••';
+                campoPassword.autocomplete = 'off';
+            }
+            if (hint) hint.textContent = 'Sin internet: entra con tu PIN de 4 a 6 dígitos.';
+        } else {
+            if (label) label.textContent = 'Contraseña';
+            if (campoPassword) {
+                campoPassword.placeholder = '••••••••';
+                campoPassword.autocomplete = 'current-password';
+            }
+            if (hint) hint.textContent = '¿No tienes cuenta? Pide al administrador que te cree una.';
+        }
 
         if (mensaje) {
             loginError.textContent = mensaje;
             loginError.style.display = 'block';
         }
 
+        if (email && campoEmail) campoEmail.value = email;
         if (campoPassword) campoPassword.value = '';
         if (campoEmail) campoEmail.focus();
     }
@@ -131,20 +255,50 @@
             /* la tabla de perfiles puede no existir todavía */
         }
 
-        window.usuarioActual = perfil
-            ? {
+        if (perfil) {
+            window.usuarioActual = {
                 id: userId,
+                email: email || '',
                 nombre: perfil.nombre || (email || '').split('@')[0] || 'Vendedor',
-                rol: perfil.rol || 'ADMIN',
+                rol: perfil.rol || 'CAJERO',
                 permisos: perfil.permisos || {},
                 bloqueado: perfil.bloqueado === true
-            }
-            : {
-                id: userId,
-                nombre: (email || '').split('@')[0] || 'Vendedor',
-                rol: 'ADMIN',
-                permisos: {}
             };
+        } else {
+            // Sin conexión: se usa el último perfil guardado; nunca se asciende a ADMIN
+            let cache = null;
+
+            try {
+                cache = JSON.parse(localStorage.getItem('smartpos_perfil') || 'null');
+            } catch (err) {
+                cache = null;
+            }
+
+            window.usuarioActual = (cache && cache.id === userId)
+                ? { ...cache, id: userId, email: email || cache.email || '' }
+                : {
+                    id: userId,
+                    email: email || '',
+                    nombre: (email || '').split('@')[0] || 'Vendedor',
+                    rol: 'CAJERO',
+                    permisos: {}
+                };
+        }
+
+        // Mantener actualizado el registro del PIN (rol/permisos) cuando hay conexión
+        if (perfil && navigator.onLine && window.usuarioActual.email) {
+            try {
+                const pines = leerPines();
+                const clave = String(window.usuarioActual.email).toLowerCase();
+
+                if (pines[clave]) {
+                    pines[clave].nombre = window.usuarioActual.nombre;
+                    pines[clave].rol = window.usuarioActual.rol;
+                    pines[clave].permisos = window.usuarioActual.permisos || {};
+                    guardarPines(pines);
+                }
+            } catch (err) { /* opcional */ }
+        }
 
         if (perfil && perfil.bloqueado === true) {
             try { await supabaseClient.auth.signOut(); } catch (err) { /* sin conexión */ }
@@ -171,6 +325,14 @@
             if (data && data.session) {
                 const perfil = await cargarPerfil(data.session.user.id, data.session.user.email);
                 if (!perfil) return;
+
+                // Sin internet y con PIN configurado: se pide el PIN
+                if (typeof navigator !== 'undefined' && navigator.onLine === false && pinDe(data.session.user.email)) {
+                    window.usuarioActual = null;
+                    mostrarLogin('', data.session.user.email);
+                    return;
+                }
+
                 ocultarLogin();
                 resolverAuth();
                 return;
@@ -180,18 +342,25 @@
         }
 
         // Sin internet: se puede seguir con el último usuario recordado
-        if (!navigator.onLine) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             const guardado = localStorage.getItem('smartpos_perfil');
 
             if (guardado) {
                 try {
-                    window.usuarioActual = JSON.parse(guardado);
+                    const cache = JSON.parse(guardado);
 
-                    if (window.usuarioActual.bloqueado === true) {
+                    if (cache.bloqueado === true) {
                         mostrarLogin('Tu usuario está bloqueado. Habla con el administrador.');
                         return;
                     }
 
+                    // Con PIN configurado, se exige el PIN al abrir sin internet
+                    if (cache.email && pinDe(cache.email)) {
+                        mostrarLogin('', cache.email);
+                        return;
+                    }
+
+                    window.usuarioActual = cache;
                     pintarUsuario();
                     ocultarLogin();
                     resolverAuth();
@@ -203,11 +372,61 @@
         mostrarLogin();
     }
 
+    async function iniciarSesionConPin(email, pin) {
+        const mostrarError = (texto) => {
+            if (loginError) {
+                loginError.textContent = texto;
+                loginError.style.display = 'block';
+            }
+        };
+
+        const registro = pinDe(email);
+
+        if (!registro) {
+            return mostrarError('No hay PIN para ese correo. Conéctate a internet y entra con tu contraseña.');
+        }
+
+        if (!/^\d{4,6}$/.test(pin)) {
+            return mostrarError('El PIN debe tener entre 4 y 6 dígitos.');
+        }
+
+        try {
+            const hash = await hashPin(pin, registro.salt);
+
+            if (hash !== registro.hash) {
+                return mostrarError('PIN incorrecto.');
+            }
+
+            window.usuarioActual = {
+                id: registro.id,
+                email: registro.email || email,
+                nombre: registro.nombre,
+                rol: registro.rol,
+                permisos: registro.permisos || {}
+            };
+
+            try {
+                localStorage.setItem('smartpos_perfil', JSON.stringify(window.usuarioActual));
+            } catch (err) { /* sin espacio */ }
+
+            pintarUsuario();
+            ocultarLogin();
+            resolverAuth();
+        } catch (err) {
+            mostrarError(err.message || 'No se pudo verificar el PIN.');
+        }
+    }
+
     window.iniciarSesion = async function () {
         const email = (campoEmail ? campoEmail.value : '').trim();
         const password = campoPassword ? campoPassword.value : '';
 
         if (!email || !password) return;
+
+        // Sin internet: se entra con PIN, nunca con la contraseña
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            return iniciarSesionConPin(email, password);
+        }
 
         if (btnLogin) {
             btnLogin.disabled = true;
@@ -224,6 +443,13 @@
 
             ocultarLogin();
             resolverAuth();
+
+            // Si no tiene PIN, se ofrece configurarlo (solo se usa sin conexión)
+            if (!pinDe(email)) {
+                setTimeout(() => {
+                    if (window.usuarioActual) abrirModalPin();
+                }, 900);
+            }
         } catch (err) {
             const texto = /invalid login credentials/i.test(String(err.message || ''))
                 ? 'Correo o contraseña incorrectos.'
