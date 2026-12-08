@@ -231,6 +231,50 @@ const Offline = (() => {
             return;
         }
 
+        if (operacion.tipo === 'CLIENTE_CREAR') {
+            const { data, error } = await supabaseClient
+                .from('clientes')
+                .insert([operacion.datos])
+                .select('*')
+                .single();
+
+            if (error) throw error;
+
+            const lista = (await obtenerDatos('clientes')) || [];
+            const actualizada = lista.map(cliente =>
+                String(cliente.id) === String(operacion.tempId)
+                    ? { id: data.id, nombre: data.nombre }
+                    : cliente
+            );
+            await guardarDatos('clientes', actualizada);
+
+            const cola = await pendientes();
+            for (const venta of cola) {
+                if (String(venta.cliente_id) === String(operacion.tempId)) {
+                    venta.cliente_id = data.id;
+                    await guardar('pendientes', venta);
+                }
+            }
+
+            return;
+        }
+
+        if (operacion.tipo === 'CERRAR_CAJA') {
+            const { error } = await supabaseClient
+                .from('turnos')
+                .update({
+                    monto_sistema: operacion.monto_sistema,
+                    monto_contado: operacion.monto_contado,
+                    diferencia: operacion.diferencia,
+                    fecha_cierre: new Date().toISOString(),
+                    estado: 'CERRADO'
+                })
+                .eq('id', operacion.turno_id);
+
+            if (error) throw error;
+            return;
+        }
+
         if (operacion.tipo === 'MOVIMIENTO_STOCK') {
             const { error } = await supabaseClient.rpc('registrar_movimiento_stock', {
                 p_producto_id: operacion.producto_id,
@@ -347,6 +391,13 @@ const Offline = (() => {
             sincronizar();
         });
         window.addEventListener('offline', actualizarBadge);
+
+        // Reintento periódico por si la red vuelve sin disparar el evento
+        if (typeof setInterval === 'function') {
+            setInterval(() => {
+                if (navigator.onLine) sincronizar();
+            }, 30000);
+        }
 
         if (navigator.onLine) sincronizar();
     }

@@ -36,36 +36,48 @@ document.addEventListener('DOMContentLoaded', () => {
         iniciarSolicitudesRealtime();
         iniciarProductosRealtime();
         cargarAvisoStock();
-        setInterval(cargarAvisoStock, 60000);
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) cargarAvisoStock();
-        });
-
-        window.addEventListener('online', sincronizarTurnoLocal);
-        window.addEventListener('offline-sincronizado', () => {
-            cargarCatalogoOffline();
-            cargarProductosAdmin();
-            cargarAvisoStock();
-        });
-        if (navigator.onLine) sincronizarTurnoLocal();
-
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('tab') === 'compras' && window.usuarioActual) {
-            const rol = window.usuarioActual.rol;
-            const permisos = window.usuarioActual.permisos || {};
-            const puedeCompras = ['SUPER_ADMIN', 'ADMIN'].includes(rol) || permisos.compras === true;
-
-            if (puedeCompras) {
-                setTimeout(() => {
-                    if (typeof window.abrirAdmin === 'function') {
-                        window.abrirAdmin();
-                        window.cambiarTab('tab-compras');
-                    }
-                }, 300);
-            }
-
-            history.replaceState(null, '', window.location.pathname);
+        if (typeof setInterval === 'function') setInterval(cargarAvisoStock, 60000);
+        if (typeof document !== 'undefined' && document.addEventListener) {
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) cargarAvisoStock();
+            });
         }
+
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('online', sincronizarTurnoLocal);
+            window.addEventListener('offline-sincronizado', () => {
+                cargarCatalogoOffline();
+                cargarProductosAdmin();
+                cargarAvisoStock();
+            });
+        }
+
+        if (typeof navigator === 'undefined' || navigator.onLine) sincronizarTurnoLocal();
+
+        try {
+            if (typeof URLSearchParams === 'function' && typeof window !== 'undefined' && window.location) {
+                const params = new URLSearchParams(window.location.search);
+
+                if (params.get('tab') === 'compras' && window.usuarioActual) {
+                    const rol = window.usuarioActual.rol;
+                    const permisos = window.usuarioActual.permisos || {};
+                    const puedeCompras = ['SUPER_ADMIN', 'ADMIN'].includes(rol) || permisos.compras === true;
+
+                    if (puedeCompras) {
+                        setTimeout(() => {
+                            if (typeof window.abrirAdmin === 'function') {
+                                window.abrirAdmin();
+                                window.cambiarTab('tab-compras');
+                            }
+                        }, 300);
+                    }
+
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState(null, '', window.location.pathname);
+                    }
+                }
+            }
+        } catch (err) { /* entorno sin URL */ }
     }
 
     // Los datos se cargan cuando hay sesión iniciada (o modo sin conexión con usuario recordado)
@@ -878,7 +890,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function verificarEstadoCaja() {
-        if (!navigator.onLine) {
+        const hayStorage = typeof localStorage !== 'undefined';
+
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && hayStorage) {
             const guardado = localStorage.getItem('smartpos_turno_local');
 
             if (guardado) {
@@ -905,10 +919,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (respuesta.error) throw respuesta.error;
 
             data = respuesta.data;
-            localStorage.setItem('smartpos_turno', JSON.stringify(data && data[0] ? data[0] : null));
+            if (hayStorage) localStorage.setItem('smartpos_turno', JSON.stringify(data && data[0] ? data[0] : null));
         } catch (err) {
             try {
-                const guardado = localStorage.getItem('smartpos_turno');
+                const guardado = hayStorage ? localStorage.getItem('smartpos_turno') : null;
                 const turno = guardado ? JSON.parse(guardado) : null;
                 data = turno ? [turno] : [];
             } catch (errorLectura) {
@@ -916,7 +930,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (!data.length) {
-                const local = localStorage.getItem('smartpos_turno_local');
+                const local = hayStorage ? localStorage.getItem('smartpos_turno_local') : null;
                 if (local) {
                     try { data = [JSON.parse(local)]; } catch (errLocal) { data = []; }
                 }
@@ -934,8 +948,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Si se abrió caja sin conexión, se envía al volver internet
     async function sincronizarTurnoLocal() {
+        if (typeof localStorage === 'undefined') return;
+
         const guardado = localStorage.getItem('smartpos_turno_local');
-        if (!guardado || !navigator.onLine) return;
+        if (!guardado || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
 
         // Si ya hay un turno real abierto, no se duplica
         if (turnoActual && !turnoActual.local) {
@@ -1049,7 +1065,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function confirmarAbrirCaja() {
         const monto = numeroEscrito(document.getElementById('cajaMonto').value);
 
-        if (!navigator.onLine) {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false)) {
             abrirCajaLocal(monto);
             return;
         }
@@ -1082,6 +1098,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function confirmarCerrarCaja(montoSistema) {
         const contado = numeroEscrito(document.getElementById('cajaMonto').value);
+        const diferencia = contado - montoSistema;
+
+        const cerrarLocal = async () => {
+            if (turnoActual && !turnoActual.local && typeof Offline !== 'undefined') {
+                await Offline.encolarOperacion({
+                    tipo: 'CERRAR_CAJA',
+                    turno_id: turnoActual.id,
+                    monto_sistema: montoSistema,
+                    monto_contado: contado,
+                    diferencia
+                });
+            }
+
+            localStorage.removeItem('smartpos_turno_local');
+            turnoActual = null;
+            cerrarModalCaja();
+            pintarEstadoCaja(false);
+            mostrarNotificacion('Caja cerrada sin conexión. Se sincronizará.', 'success');
+        };
 
         if (turnoActual && turnoActual.local) {
             localStorage.removeItem('smartpos_turno_local');
@@ -1091,18 +1126,32 @@ document.addEventListener('DOMContentLoaded', () => {
             mostrarNotificacion('Caja cerrada sin conexión', 'success');
             return;
         }
-        const diferencia = contado - montoSistema;
 
-        const { error } = await supabaseClient.from('turnos').update({
-            monto_sistema: montoSistema,
-            monto_contado: contado,
-            diferencia: diferencia,
-            fecha_cierre: new Date().toISOString(),
-            estado: 'CERRADO'
-        }).eq('id', turnoActual.id);
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && typeof Offline !== 'undefined') {
+            return cerrarLocal();
+        }
 
-        if (error) {
-            return mostrarNotificacion('No se pudo cerrar la caja. ' + mensajeError(error), 'error');
+        try {
+            const { error } = await conTiempoLimite(
+                supabaseClient.from('turnos').update({
+                    monto_sistema: montoSistema,
+                    monto_contado: contado,
+                    diferencia: diferencia,
+                    fecha_cierre: new Date().toISOString(),
+                    estado: 'CERRADO'
+                }).eq('id', turnoActual.id),
+                8000
+            );
+
+            if (error) throw error;
+        } catch (err) {
+            const texto = String((err && err.message) || '');
+
+            if (typeof Offline !== 'undefined' && /failed to fetch|network|load failed|tardó|timeout|fetch|conexión/i.test(texto)) {
+                return cerrarLocal();
+            }
+
+            return mostrarNotificacion('No se pudo cerrar la caja. ' + mensajeError(err), 'error');
         }
 
         const msj = diferencia === 0
@@ -1544,7 +1593,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const boton = document.getElementById('btnConfirmarCobro');
 
-        if (typeof Offline !== 'undefined' && !navigator.onLine) {
+        if (typeof Offline !== 'undefined' && (typeof navigator !== 'undefined' && navigator.onLine === false)) {
             await cobrarSinConexion({ items, subtotal, iva, total, descuento, clienteId, clienteNombre, recibido, vuelto, tipoComprobante });
             return;
         }
@@ -1836,7 +1885,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!codigo || !nombre || isNaN(pVenta) || isNaN(stock)) return mostrarNotificacion('Completa los campos obligatorios', 'error');
 
         // Sin conexión: se crea en local y se sincroniza al volver internet
-        if (!navigator.onLine && typeof Offline !== 'undefined') {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && typeof Offline !== 'undefined') {
             if (todosLosProductos.some(p => String(p.codigo) === codigo)) {
                 return mostrarNotificacion('Ya existe un producto con ese código', 'error');
             }
@@ -2088,7 +2137,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.guardarEdicionProducto = async function () {
         if (!productoEditando) return;
 
-        if (!navigator.onLine) {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false)) {
             return mostrarNotificacion('Sin conexión: no se puede guardar el producto', 'error');
         }
 
@@ -2119,7 +2168,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Sin conexión: se guarda en local y se sincroniza después
-        if (!navigator.onLine && typeof Offline !== 'undefined') {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && typeof Offline !== 'undefined') {
             const datos = {
                 nombre,
                 codigo,
@@ -2372,27 +2421,51 @@ document.addEventListener('DOMContentLoaded', () => {
             cargarProductosAdmin();
         };
 
-        if (!navigator.onLine && typeof Offline !== 'undefined') {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && typeof Offline !== 'undefined') {
             return guardarOffline();
         }
 
         try {
             mostrarNotificacion('Guardando...', 'success');
 
-            const { error } = await conTiempoLimite(
-                supabaseClient.rpc('registrar_movimiento_stock', {
-                    p_producto_id: id,
-                    p_tipo: tipoStock,
-                    p_cantidad: cantidad,
-                    p_motivo: motivo || null,
-                    p_usuario: nombreUsuario()
-                }),
-                8000
+            const { data: actual, error: errorLectura } = await conTiempoLimite(
+                supabaseClient.from('productos').select('stock').eq('id', id).single(),
+                6000
+            );
+            if (errorLectura) throw errorLectura;
+
+            const fila = Array.isArray(actual) ? actual[0] : actual;
+            const stockAnterior = Number(fila && fila.stock != null ? fila.stock : stockProducto.stock) || 0;
+            const stockNuevo = tipoStock === 'ENTRADA' ? stockAnterior + cantidad : stockAnterior - cantidad;
+
+            if (stockNuevo < 0) {
+                return mostrarNotificacion(`Solo hay ${stockAnterior} unidades`, 'error');
+            }
+
+            const { error: errorStock } = await conTiempoLimite(
+                supabaseClient.from('productos').update({ stock: stockNuevo }).eq('id', id),
+                6000
+            );
+            if (errorStock) throw errorStock;
+
+            const { error: errorMovimiento } = await conTiempoLimite(
+                supabaseClient.from('movimientos_stock').insert([{
+                    producto_id: id,
+                    tipo: tipoStock,
+                    cantidad,
+                    stock_anterior: stockAnterior,
+                    stock_nuevo: stockNuevo,
+                    motivo: motivo || null,
+                    usuario: nombreUsuario()
+                }]),
+                6000
             );
 
-            if (error) throw error;
+            if (errorMovimiento) {
+                console.warn('No se pudo guardar el movimiento:', errorMovimiento.message);
+            }
 
-            mostrarNotificacion('Stock actualizado', 'success');
+            mostrarNotificacion(`Stock: ${stockAnterior} → ${stockNuevo}`, 'success');
             cerrarModalStock();
             cargarProductosAdmin();
         } catch (err) {
@@ -2592,7 +2665,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cargarProductosAdmin();
         };
 
-        if (!navigator.onLine && typeof Offline !== 'undefined') {
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && typeof Offline !== 'undefined') {
             return guardarOffline();
         }
 
@@ -3319,19 +3392,85 @@ document.addEventListener('DOMContentLoaded', () => {
     window.guardarCliente = async function() {
         const tipo_documento_id = document.getElementById('cliTipoDoc').value || null, doc = document.getElementById('cliDoc').value.trim();
         const nombre = document.getElementById('cliNombre').value.trim(), tel = document.getElementById('cliTelefono').value.trim(), dir = document.getElementById('cliDireccion').value.trim();
-        
+
         if (!doc || !nombre) return mostrarNotificacion('Doc y Nombre obligatorios', 'error');
-        
-        const { error } = await supabaseClient.from('clientes').insert([{ tipo_documento_id, numero_documento: doc, nombre, telefono: tel, direccion: dir }]);
-        
-        if (error) return mostrarNotificacion('Error (¿Doc duplicado?)', 'error');
-        mostrarNotificacion('Cliente añadido', 'success'); limpiarFormularios(); cargarClientes();
+
+        const datos = { tipo_documento_id, numero_documento: doc, nombre, telefono: tel, direccion: dir };
+
+        const guardarOffline = async () => {
+            const tempId = -Date.now();
+
+            await Offline.encolarOperacion({ tipo: 'CLIENTE_CREAR', tempId, datos });
+
+            listaClientesVenta.push({ id: tempId, nombre });
+            await Offline.guardarDatos('clientes', listaClientesVenta);
+
+            const administracion = (await Offline.obtenerDatos('clientes_admin')) || [];
+            administracion.push({ ...datos, id: tempId, pendiente_sync: true });
+            await Offline.guardarDatos('clientes_admin', administracion);
+
+            limpiarFormularios();
+            cargarClientes();
+            mostrarNotificacion('Cliente guardado sin conexión. Se sincronizará.', 'success');
+        };
+
+        if ((typeof navigator !== 'undefined' && navigator.onLine === false) && typeof Offline !== 'undefined') {
+            return guardarOffline();
+        }
+
+        try {
+            const { error } = await conTiempoLimite(
+                supabaseClient.from('clientes').insert([datos]),
+                7000
+            );
+
+            if (error) throw error;
+
+            mostrarNotificacion('Cliente añadido', 'success');
+            limpiarFormularios();
+            cargarClientes();
+            cargarClientesVenta();
+        } catch (err) {
+            const texto = String((err && err.message) || '');
+
+            if (typeof Offline !== 'undefined' && /failed to fetch|network|load failed|tardó|timeout|fetch/i.test(texto)) {
+                return guardarOffline();
+            }
+
+            mostrarNotificacion('Error (¿Doc duplicado?)', 'error');
+        }
     };
 
     async function cargarClientes() {
         const tbody = document.getElementById('clientesTableBody');
-        const { data } = await supabaseClient.from('clientes').select('*, tipos_documento(abreviatura)').order('nombre');
-        tbody.innerHTML = data.map(c => `<tr><td>${c.tipos_documento ? c.tipos_documento.abreviatura : '-'} ${c.numero_documento}</td><td>${c.nombre}</td><td>${c.telefono || '-'}</td><td>${c.direccion || '-'}</td><td><button class="btn-icon btn-danger" onclick="eliminarCliente(${c.id})">🗑️</button></td></tr>`).join('');
+        if (!tbody) return;
+
+        const pintar = (lista) => {
+            tbody.innerHTML = (lista || []).length
+                ? lista.map(c => `<tr>
+                        <td>${c.tipos_documento ? c.tipos_documento.abreviatura : '-'} ${c.numero_documento}</td>
+                        <td>${escaparTexto(c.nombre)}${c.pendiente_sync ? ' <span class="badge-retirar" style="background:#fef3c7;color:#92400e;">Pendiente</span>' : ''}</td>
+                        <td>${c.telefono || '-'}</td>
+                        <td>${c.direccion || '-'}</td>
+                        <td><button class="btn-icon btn-danger" onclick="eliminarCliente(${c.id})">🗑️</button></td>
+                    </tr>`).join('')
+                : '<tr><td colspan="5" class="empty">No hay clientes guardados</td></tr>';
+        };
+
+        try {
+            const { data, error } = await conTiempoLimite(
+                supabaseClient.from('clientes').select('*, tipos_documento(abreviatura)').order('nombre'),
+                8000
+            );
+
+            if (error) throw error;
+
+            if (typeof Offline !== 'undefined') Offline.guardarDatos('clientes_admin', data || []);
+            pintar(data || []);
+        } catch (err) {
+            const cache = (typeof Offline !== 'undefined') ? await Offline.obtenerDatos('clientes_admin') : null;
+            pintar(cache || []);
+        }
     }
     window.eliminarCliente = async function (id) {
         const confirmado = await abrirConfirmacion({
