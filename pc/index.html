@@ -9,26 +9,67 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261208x">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208x">
+    <link rel="stylesheet" href="css/styles.css?v=20261208y">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261208y">
 </head>
 <body>
     <div id="login-view" class="login-view">
-        <form class="login-card" onsubmit="event.preventDefault(); iniciarSesion();">
-            <h1>SmartPOS</h1>
-            <p class="login-sub">Inicia sesión para continuar</p>
+        <div class="login-bg" aria-hidden="true">
+            <span class="login-blob blob-1"></span>
+            <span class="login-blob blob-2"></span>
+            <span class="login-blob blob-3"></span>
+        </div>
 
-            <label for="loginEmail">Correo</label>
-            <input type="email" id="loginEmail" autocomplete="username" placeholder="tu@correo.com" required>
+        <div class="login-shell">
+            <aside class="login-brand">
+                <div class="login-logo">
+                    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <rect x="4" y="9" width="40" height="30" rx="7" fill="#6366f1"/>
+                        <path d="M4 19h40" stroke="#a5b4fc" stroke-width="3"/>
+                        <circle cx="13" cy="31" r="3" fill="#ffffff"/>
+                        <path d="M21 31h14" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                    <span>SmartPOS</span>
+                </div>
 
-            <label for="loginPassword">Contraseña</label>
-            <input type="password" id="loginPassword" autocomplete="current-password" placeholder="••••••••" required>
+                <h2>Tu punto de venta,<br>siempre bajo control.</h2>
+                <p>Vende, controla el inventario y cierra caja desde un solo lugar. Funciona incluso sin internet.</p>
 
-            <button type="submit" class="btn btn-primary" id="btnLogin">Entrar</button>
+                <ul class="login-features">
+                    <li>Ventas rápidas con lector de códigos</li>
+                    <li>Inventario, compras y vencimientos al día</li>
+                    <li>Reportes y tickets en el momento</li>
+                </ul>
 
-            <p id="loginError" class="login-error"></p>
-            <p class="login-hint">Pide al administrador que cree tu usuario.</p>
-        </form>
+                <div class="login-brand-foot">SmartPOS · Gestión simple para tu negocio</div>
+            </aside>
+
+            <form class="login-card" onsubmit="event.preventDefault(); iniciarSesion();">
+                <div class="login-card-head">
+                    <h1>Iniciar sesión</h1>
+                    <p>Accede con tu cuenta de empleado</p>
+                </div>
+
+                <label for="loginEmail">Correo</label>
+                <div class="login-input">
+                    <span class="login-input-icon">✉️</span>
+                    <input type="email" id="loginEmail" autocomplete="username" placeholder="tu@correo.com" required>
+                </div>
+
+                <label for="loginPassword">Contraseña</label>
+                <div class="login-input">
+                    <span class="login-input-icon">🔒</span>
+                    <input type="password" id="loginPassword" autocomplete="current-password" placeholder="••••••••" required>
+                    <button type="button" class="login-eye" onclick="alternarPasswordLogin()" aria-label="Mostrar u ocultar contraseña">👁️</button>
+                </div>
+
+                <button type="submit" class="btn login-submit" id="btnLogin">Entrar</button>
+
+                <p id="loginError" class="login-error"></p>
+                <p class="login-hint">¿No tienes cuenta? Pide al administrador que te cree una.</p>
+                <div class="login-foot">🔐 Conexión segura · SmartPOS</div>
+            </form>
+        </div>
     </div>
 
     <header class="app-header">
@@ -803,12 +844,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261208x"></script>
-    <script src="js/auth.js?v=20261208x"></script>
-    <script src="js/offline.js?v=20261208x"></script>
-    <script src="js/pos.js?v=20261208x"></script>
-    <script src="js/realtime.js?v=20261208x"></script>
-    <script src="modulos/ticket/ticket.js?v=20261208x"></script>
-    <script src="js/ventas.js?v=20261208x"></script>
+    <script src="js/db.js?v=20261208y"></script>
+    <script src="js/auth.js?v=20261208y"></script>
+    <script src="js/offline.js?v=20261208y"></script>
+    <script src="js/pos.js?v=20261208y"></script>
+    <script src="js/realtime.js?v=20261208y"></script>
+    <script src="modulos/ticket/ticket.js?v=20261208y"></script>
+    <script src="js/ventas.js?v=20261208y"></script>
 </body>
 </html>

@@ -16,6 +16,17 @@
         return (window.usuarioActual && window.usuarioActual.nombre) ? window.usuarioActual.nombre : 'Vendedor';
     };
 
+    window.alternarPasswordLogin = function () {
+        const input = document.getElementById('loginPassword');
+        const boton = document.querySelector('.login-eye');
+        if (!input) return;
+
+        const mostrar = input.type === 'password';
+        input.type = mostrar ? 'text' : 'password';
+
+        if (boton) boton.textContent = mostrar ? '🙈' : '👁️';
+    };
+
     function mostrarLogin(mensaje) {
         if (loginView) loginView.classList.remove('hidden');
         if (userChip) userChip.classList.add('hidden');
