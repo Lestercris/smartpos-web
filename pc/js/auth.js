@@ -398,25 +398,35 @@
             }
 
             window.usuarioActual = (() => {
-                let base = registro;
+                let cache = null;
 
                 try {
-                    const cache = JSON.parse(localStorage.getItem('smartpos_perfil') || 'null');
+                    cache = JSON.parse(localStorage.getItem('smartpos_perfil') || 'null');
+                } catch (err) {
+                    cache = null;
+                }
 
-                    if (cache && String(cache.email || '').toLowerCase() === String(email).toLowerCase()) {
-                        base = { ...registro, ...cache, id: registro.id, email };
-                    }
-                } catch (err) { /* sin cache */ }
+                if (!cache || String(cache.email || '').toLowerCase() !== String(email).toLowerCase()) {
+                    cache = null;
+                }
 
-                const permisos = (base.permisos && Object.keys(base.permisos).length)
-                    ? base.permisos
-                    : (registro.permisos || {});
+                const roles = [cache && cache.rol, registro.rol].filter(Boolean);
+                let rol = 'CAJERO';
+
+                if (roles.includes('SUPER_ADMIN')) rol = 'SUPER_ADMIN';
+                else if (roles.includes('ADMIN')) rol = 'ADMIN';
+                else if (roles.length) rol = roles[0];
+
+                const permisosCache = (cache && cache.permisos && Object.keys(cache.permisos).length)
+                    ? cache.permisos
+                    : null;
+                const permisos = permisosCache || registro.permisos || {};
 
                 return {
                     id: registro.id,
                     email,
-                    nombre: base.nombre || registro.nombre,
-                    rol: base.rol || registro.rol || 'CAJERO',
+                    nombre: (cache && cache.nombre) || registro.nombre,
+                    rol,
                     permisos
                 };
             })();

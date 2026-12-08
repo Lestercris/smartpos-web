@@ -9,8 +9,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=20261209g">
-    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261209g">
+    <link rel="stylesheet" href="css/styles.css?v=20261209h">
+    <link rel="stylesheet" href="modulos/ticket/ticket.css?v=20261209h">
 </head>
 <body>
     <div id="login-view" class="login-view">
@@ -766,6 +766,34 @@
                         <label>¿Con cuánto paga?</label>
                         <input type="text" id="cobroRecibido" inputmode="decimal" autocomplete="off" placeholder="Ej: 20 o 20,50" oninput="actualizarVuelto()">
                     </div>
+
+                    <div class="cobro-teclado">
+                        <button type="button" onclick="teclaCobro('7')">7</button>
+                        <button type="button" onclick="teclaCobro('8')">8</button>
+                        <button type="button" onclick="teclaCobro('9')">9</button>
+                        <button type="button" class="tecla-borrar" onclick="teclaCobro('borrar')">⌫</button>
+
+                        <button type="button" onclick="teclaCobro('4')">4</button>
+                        <button type="button" onclick="teclaCobro('5')">5</button>
+                        <button type="button" onclick="teclaCobro('6')">6</button>
+                        <button type="button" class="tecla-limpiar" onclick="teclaCobro('limpiar')">C</button>
+
+                        <button type="button" onclick="teclaCobro('1')">1</button>
+                        <button type="button" onclick="teclaCobro('2')">2</button>
+                        <button type="button" onclick="teclaCobro('3')">3</button>
+                        <button type="button" onclick="teclaCobro('00')">00</button>
+
+                        <button type="button" onclick="teclaCobro('0')">0</button>
+                        <button type="button" onclick="teclaCobro('.')">.</button>
+                        <button type="button" class="tecla-ancha" onclick="teclaCobro(',')">,</button>
+                    </div>
+
+                    <div class="cobro-rapidos">
+                        <button type="button" onclick="ponerCobro(5)">$5</button>
+                        <button type="button" onclick="ponerCobro(10)">$10</button>
+                        <button type="button" onclick="ponerCobro(20)">$20</button>
+                        <button type="button" onclick="ponerCobro(50)">$50</button>
+                    </div>
                 </div>
 
                 <div class="cobro-vuelto" id="cobroVuelto">Total a cobrar</div>
@@ -873,12 +901,12 @@
 
     </main>
 
-    <script src="js/db.js?v=20261209g"></script>
-    <script src="js/auth.js?v=20261209g"></script>
-    <script src="js/offline.js?v=20261209g"></script>
-    <script src="js/pos.js?v=20261209g"></script>
-    <script src="js/realtime.js?v=20261209g"></script>
-    <script src="modulos/ticket/ticket.js?v=20261209g"></script>
-    <script src="js/ventas.js?v=20261209g"></script>
+    <script src="js/db.js?v=20261209h"></script>
+    <script src="js/auth.js?v=20261209h"></script>
+    <script src="js/offline.js?v=20261209h"></script>
+    <script src="js/pos.js?v=20261209h"></script>
+    <script src="js/realtime.js?v=20261209h"></script>
+    <script src="modulos/ticket/ticket.js?v=20261209h"></script>
+    <script src="js/ventas.js?v=20261209h"></script>
 </body>
 </html>

@@ -1677,3 +1677,70 @@ body.solo-lectura .admin-actions .btn:not(.btn-danger) {
     font-weight: 600;
 }
 .login-foot a:hover { color: #6366f1; text-decoration: underline; }
+/* ================= COBRO TÁCTIL / NÚMEROS GRANDES ================= */
+#cobroRecibido {
+    font-size: 22px;
+    font-weight: 800;
+    min-height: 56px;
+    letter-spacing: 0.5px;
+}
+
+.cobro-teclado {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.cobro-teclado button {
+    min-height: 56px;
+    font-size: 22px;
+    font-weight: 800;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: #0f172a;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.12s ease, transform 0.08s ease;
+}
+
+.cobro-teclado button:active {
+    transform: scale(0.97);
+    background: #eef2ff;
+}
+
+.cobro-teclado .tecla-borrar { background: #fef2f2; color: #b91c1c; }
+.cobro-teclado .tecla-limpiar { background: #fff7ed; color: #c2410c; }
+.cobro-teclado .tecla-ancha { grid-column: span 2; }
+
+.cobro-rapidos {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.cobro-rapidos button {
+    flex: 1;
+    min-height: 48px;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    background: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.cobro-rapidos button:active { background: #eef2ff; }
+
+.cobro-total { font-size: 2.4rem !important; }
+.cobro-vuelto { font-size: 18px !important; }
+
+.input-cantidad { font-size: 18px !important; min-height: 46px; }
+
+@media (max-width: 480px) {
+    .cobro-teclado button { min-height: 52px; font-size: 20px; }
+    .cobro-rapidos button { min-height: 44px; font-size: 14px; }
+}

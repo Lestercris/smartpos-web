@@ -1447,6 +1447,35 @@ document.addEventListener('DOMContentLoaded', () => {
         window.actualizarVuelto();
     };
 
+    window.teclaCobro = function (valor) {
+        const input = document.getElementById('cobroRecibido');
+        if (!input) return;
+
+        if (valor === 'borrar') {
+            input.value = input.value.slice(0, -1);
+        } else if (valor === 'limpiar') {
+            input.value = '';
+        } else {
+            if (valor === '.' || valor === ',') {
+                if (/[.,]/.test(input.value)) return;
+                valor = ',';
+            }
+
+            if (input.value.length >= 12) return;
+            input.value += valor;
+        }
+
+        window.actualizarVuelto();
+    };
+
+    window.ponerCobro = function (monto) {
+        const input = document.getElementById('cobroRecibido');
+        if (!input) return;
+
+        input.value = String(monto);
+        window.actualizarVuelto();
+    };
+
     window.actualizarVuelto = function () {
         if (!cobroPendiente) return;
 
