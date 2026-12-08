@@ -397,13 +397,29 @@
                 return mostrarError('PIN incorrecto.');
             }
 
-            window.usuarioActual = {
-                id: registro.id,
-                email: registro.email || email,
-                nombre: registro.nombre,
-                rol: registro.rol,
-                permisos: registro.permisos || {}
-            };
+            window.usuarioActual = (() => {
+                let base = registro;
+
+                try {
+                    const cache = JSON.parse(localStorage.getItem('smartpos_perfil') || 'null');
+
+                    if (cache && String(cache.email || '').toLowerCase() === String(email).toLowerCase()) {
+                        base = { ...registro, ...cache, id: registro.id, email };
+                    }
+                } catch (err) { /* sin cache */ }
+
+                const permisos = (base.permisos && Object.keys(base.permisos).length)
+                    ? base.permisos
+                    : (registro.permisos || {});
+
+                return {
+                    id: registro.id,
+                    email,
+                    nombre: base.nombre || registro.nombre,
+                    rol: base.rol || registro.rol || 'CAJERO',
+                    permisos
+                };
+            })();
 
             try {
                 localStorage.setItem('smartpos_perfil', JSON.stringify(window.usuarioActual));

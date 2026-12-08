@@ -991,30 +991,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.abrirModalCerrarCaja = async function() {
         if (!turnoActual) return;
-        
+
+        const montoInicial = Number(turnoActual.monto_inicial) || 0;
+        const modal = document.getElementById('modalCaja');
+        const resDiv = document.getElementById('cajaResultado');
+
+        document.getElementById('cajaModalTitle').textContent = 'Cerrar Caja';
+        document.getElementById('cajaModalLabel').textContent = 'Dinero contado en caja';
+        document.getElementById('cajaMonto').value = '';
+        document.getElementById('cajaNotas').value = '';
+
+        resDiv.classList.remove('hidden');
+        resDiv.innerHTML = `<p><b>Dinero inicial:</b> $${montoInicial.toFixed(2)}</p><p style="color:#64748b;">Calculando ventas...</p>`;
+        document.getElementById('btnConfirmarCaja').onclick = () => confirmarCerrarCaja(montoInicial);
+        modal.classList.remove('hidden');
+
         let respuesta = { data: [] };
 
         try {
-            respuesta = await supabaseClient.from('ventas')
-                .select('total, estado, metodo_pago')
-                .gte('created_at', turnoActual.fecha_apertura);
+            respuesta = await conTiempoLimite(
+                supabaseClient.from('ventas')
+                    .select('total, estado, metodo_pago')
+                    .gte('created_at', turnoActual.fecha_apertura),
+                5000
+            );
 
-            // Compatibilidad si todavía no existen las columnas nuevas
             if (respuesta.error) {
-                respuesta = await supabaseClient.from('ventas')
-                    .select('total, estado')
-                    .gte('created_at', turnoActual.fecha_apertura);
+                respuesta = await conTiempoLimite(
+                    supabaseClient.from('ventas').select('total, estado').gte('created_at', turnoActual.fecha_apertura),
+                    5000
+                );
             }
             if (respuesta.error) {
-                respuesta = await supabaseClient.from('ventas')
-                    .select('total')
-                    .gte('created_at', turnoActual.fecha_apertura);
+                respuesta = await conTiempoLimite(
+                    supabaseClient.from('ventas').select('total').gte('created_at', turnoActual.fecha_apertura),
+                    5000
+                );
             }
         } catch (err) {
             respuesta = { data: [] };
         }
 
-        // Solo sumamos las ventas válidas y, para el efectivo, las cobradas en efectivo
         const ventasValidas = (respuesta.data || [])
             .filter(v => String(v.estado || '').toUpperCase() !== 'ANULADA');
         const esEfectivo = v => !v.metodo_pago || v.metodo_pago === 'EFECTIVO';
@@ -1024,21 +1041,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalOtros = ventasValidas.filter(v => !esEfectivo(v))
             .reduce((suma, v) => suma + Number(v.total || 0), 0);
 
-        const montoSistema = Number(turnoActual.monto_inicial) + totalEfectivo;
+        const montoSistema = montoInicial + totalEfectivo;
 
-        document.getElementById('modalCaja').classList.remove('hidden');
-        document.getElementById('cajaModalTitle').textContent = 'Cerrar Caja';
-        document.getElementById('cajaModalLabel').textContent = 'Dinero contado en caja';
-        document.getElementById('cajaMonto').value = '';
-        document.getElementById('cajaNotas').value = '';
-        
-        const resDiv = document.getElementById('cajaResultado');
-        resDiv.classList.remove('hidden');
-        resDiv.innerHTML = `<p><b>Dinero inicial:</b> $${Number(turnoActual.monto_inicial).toFixed(2)}</p>
+        resDiv.innerHTML = `<p><b>Dinero inicial:</b> $${montoInicial.toFixed(2)}</p>
                             <p><b>Ventas en efectivo:</b> $${totalEfectivo.toFixed(2)}</p>
                             ${totalOtros > 0 ? `<p><b>Tarjeta / transferencia:</b> $${totalOtros.toFixed(2)}</p>` : ''}
                             <p style="border-top:1px solid #ccc; padding-top:5px; margin-top:5px;"><b>Debería haber en caja:</b> $${montoSistema.toFixed(2)}</p>`;
-                            
+
         document.getElementById('btnConfirmarCaja').onclick = () => confirmarCerrarCaja(montoSistema);
     };
 
