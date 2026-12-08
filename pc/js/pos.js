@@ -900,6 +900,13 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch (errorLectura) {
                 data = [];
             }
+
+            if (!data.length) {
+                const local = localStorage.getItem('smartpos_turno_local');
+                if (local) {
+                    try { data = [JSON.parse(local)]; } catch (errLocal) { data = []; }
+                }
+            }
         }
 
         if (data && data.length > 0) {
@@ -1009,38 +1016,54 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('modalCaja').classList.add('hidden');
     };
 
+    function abrirCajaLocal(monto) {
+        turnoActual = {
+            id: 'local-' + Date.now(),
+            usuario: nombreUsuario(),
+            monto_inicial: monto,
+            estado: 'ABIERTO',
+            fecha_apertura: new Date().toISOString(),
+            local: true
+        };
+
+        localStorage.setItem('smartpos_turno_local', JSON.stringify(turnoActual));
+        pintarEstadoCaja(true);
+        cerrarModalCaja();
+        mostrarNotificacion('Caja abierta sin conexión. Se sincronizará al volver internet.', 'success');
+    }
+
     async function confirmarAbrirCaja() {
         const monto = numeroEscrito(document.getElementById('cajaMonto').value);
 
-        // Sin conexión: la caja se abre en local y se sincroniza al volver internet
         if (!navigator.onLine) {
-            turnoActual = {
-                id: 'local-' + Date.now(),
-                usuario: nombreUsuario(),
-                monto_inicial: monto,
-                estado: 'ABIERTO',
-                fecha_apertura: new Date().toISOString(),
-                local: true
-            };
-
-            localStorage.setItem('smartpos_turno_local', JSON.stringify(turnoActual));
-            pintarEstadoCaja(true);
-            cerrarModalCaja();
-            mostrarNotificacion('Caja abierta sin conexión. Se sincronizará al volver internet.', 'success');
+            abrirCajaLocal(monto);
             return;
         }
 
-        const { error } = await supabaseClient.from('turnos').insert([{
-            usuario: nombreUsuario(), monto_inicial: monto, estado: 'ABIERTO'
-        }]);
+        try {
+            const { error } = await conTiempoLimite(
+                supabaseClient.from('turnos').insert([{
+                    usuario: nombreUsuario(), monto_inicial: monto, estado: 'ABIERTO'
+                }]),
+                8000
+            );
 
-        if (error) {
-            return mostrarNotificacion('No se pudo abrir la caja. ' + mensajeError(error), 'error');
+            if (error) {
+                if (/fetch|network|load failed|tardó|timeout|conexión/i.test(String(error.message || ''))) {
+                    abrirCajaLocal(monto);
+                    return;
+                }
+
+                return mostrarNotificacion('No se pudo abrir la caja. ' + mensajeError(error), 'error');
+            }
+
+            mostrarNotificacion('Caja abierta con $' + monto.toFixed(2), 'success');
+            cerrarModalCaja();
+            verificarEstadoCaja();
+        } catch (err) {
+            // Sin respuesta del servidor: se abre en local
+            abrirCajaLocal(monto);
         }
-
-        mostrarNotificacion('Caja abierta con $' + monto.toFixed(2), 'success');
-        cerrarModalCaja();
-        verificarEstadoCaja();
     }
 
     async function confirmarCerrarCaja(montoSistema) {
@@ -1641,6 +1664,9 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('Detalle técnico:', texto);
 
         if (!texto) return 'Algo salió mal. Inténtalo otra vez.';
+        if (/failed to fetch|networkerror|load failed|network request failed/i.test(texto)) {
+            return 'Sin conexión con el servidor. Se usará el modo local.';
+        }
         if (/jwt|token|not authenticated|invalid claim|401|pgrst301/i.test(texto)) {
             return 'Tu sesión caducó. Cierra sesión y vuelve a entrar.';
         }
