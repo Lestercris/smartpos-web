@@ -6,7 +6,7 @@
     <title>Backoffice · SmartPOS</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="../css/styles.css?v=20261208y">
+    <link rel="stylesheet" href="../css/styles.css?v=20261208z">
     <style>
         .bo-wrap { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
         .bo-ayuda { font-size: 13px; color: #64748b; margin: 8px 0 18px; line-height: 1.6; }
@@ -58,7 +58,14 @@
             margin-bottom: 4px;
         }
         .bo-ventas-resumen .bo-dato b { font-size: 1.1rem; color: #0f172a; }
-        .bo-topbar {
+        .bo-footer {
+            text-align: center;
+            font-size: 11px;
+            color: #94a3b8;
+            padding: 18px 0 26px;
+        }
+        .bo-footer a { color: #64748b; text-decoration: none; font-weight: 600; }
+        .bo-footer a:hover { color: #4f46e5; text-decoration: underline; }        .bo-topbar {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -370,6 +377,10 @@
                 </div>
             </div>
         </main>
+
+        <footer class="bo-footer">
+            © <a href="https://isahydesarrolloweb.com" target="_blank" rel="noopener">isahydesarrolloweb.com</a> · SmartPOS
+        </footer>
     </div>
 
     <!-- MODAL DETALLE DE VENTA -->
@@ -615,7 +626,7 @@
         </div>
     </div>
 
-    <script src="../js/db.js?v=20261208y"></script>
-    <script src="admin.js?v=20261208y"></script>
+    <script src="../js/db.js?v=20261208z"></script>
+    <script src="admin.js?v=20261208z"></script>
 </body>
 </html>

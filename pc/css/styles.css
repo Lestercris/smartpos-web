@@ -1671,3 +1671,9 @@ body.solo-lectura .admin-actions .btn:not(.btn-danger) {
     .login-card { padding: 28px 20px; border-radius: 18px; }
     .login-shell { border-radius: 18px; }
 }
+.login-foot a {
+    color: #94a3b8;
+    text-decoration: none;
+    font-weight: 600;
+}
+.login-foot a:hover { color: #6366f1; text-decoration: underline; }
