@@ -443,6 +443,13 @@
         }
     }
 
+    function conTiempoLimite(promesa, ms) {
+        return Promise.race([
+            promesa,
+            new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('timeout')), ms))
+        ]);
+    }
+
     window.iniciarSesion = async function () {
         const email = (campoEmail ? campoEmail.value : '').trim();
         const password = campoPassword ? campoPassword.value : '';
@@ -461,7 +468,10 @@
         if (loginError) loginError.style.display = 'none';
 
         try {
-            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            const { data, error } = await conTiempoLimite(
+                supabaseClient.auth.signInWithPassword({ email, password }),
+                8000
+            );
             if (error) throw error;
 
             const perfil = await cargarPerfil(data.user.id, data.user.email);
@@ -477,12 +487,28 @@
                 }, 900);
             }
         } catch (err) {
-            const texto = /invalid login credentials/i.test(String(err.message || ''))
+            const texto = String((err && err.message) || '');
+            const esRed = /failed to fetch|network|load failed|fetch|timeout|conexión/i.test(texto);
+
+            // El navegador dice "en línea" pero Supabase no responde: se usa el PIN
+            if (esRed && pinDe(email)) {
+                if (/^\d{4,6}$/.test(password)) {
+                    return iniciarSesionConPin(email, password);
+                }
+
+                if (loginError) {
+                    loginError.textContent = 'Sin conexión. Entra con tu PIN de 4 a 6 dígitos.';
+                    loginError.style.display = 'block';
+                }
+                return;
+            }
+
+            const mensaje = /invalid login credentials/i.test(texto)
                 ? 'Correo o contraseña incorrectos.'
                 : 'No se pudo entrar. Revisa tu conexión e inténtalo otra vez.';
 
             if (loginError) {
-                loginError.textContent = texto;
+                loginError.textContent = mensaje;
                 loginError.style.display = 'block';
             }
         } finally {
